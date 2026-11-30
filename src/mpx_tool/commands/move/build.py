@@ -2,16 +2,24 @@
 
 Compilation runs inside the pinned Docker toolchain image
 (``mangdang/mpx-move-toolchain``); the image is auto-pulled on first
-use. If Docker is unavailable, we fall back to locally-detected
-toolchains (WASI_CC/clang, wat2wasm, asc).
+use. Without Docker (or with ``--local``) it uses local toolchains:
+
+- C:   WASI_CC / the WASI SDK's clang, else zig from the ``ziglang`` wheel
+       (``pip install "mpx[local]"``: no SDK to install, every OS), else clang
+- WAT: wat2wasm, else the ``wasmtime`` wheel
+- TS:  AssemblyScript's ``asc`` (``npm install -g assemblyscript``)
+
+``--validate`` / ``--inspect`` use WABT when it is there, else ``wasmtime``.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from mpx_tool.config import MOVE_TOOLCHAIN_IMAGE
@@ -43,12 +51,56 @@ def _detect_asc() -> str | None:
     return _find_binary(["asc"])
 
 
+def _detect_wasi_sdk() -> str | None:
+    """A clang that surely targets wasm32: WASI_CC or the WASI SDK's (a plain
+    system clang often has no wasm linker, so it is only the last resort)."""
+    return _find_binary([os.environ.get("WASI_CC", ""), "/opt/wasi-sdk/bin/clang"])
+
+
+def _zig_cc() -> list[str] | None:
+    """``python -m ziglang cc``: the C compiler of ``pip install "mpx[local]"``."""
+    if importlib.util.find_spec("ziglang") is None:
+        return None
+    return [sys.executable, "-m", "ziglang", "cc"]
+
+
+def _have_wasmtime() -> bool:
+    return importlib.util.find_spec("wasmtime") is not None
+
+
 def detect_all() -> dict[str, str | None]:
+    zig = _zig_cc()
     return {
-        "wasi": _detect_cc(),
+        "wasi": _detect_wasi_sdk(),
+        "zig": "python -m ziglang cc" if zig else None,
         "wabt": _detect_wat2wasm(),
+        "wasmtime": "python wasmtime" if _have_wasmtime() else None,
         "asc": _detect_asc(),
     }
+
+
+# What the C skill must look like for the robot (the Docker build's flags):
+# no entry point, on_start exported, every host function left as an "env"
+# import, a 64 KB stack (2 pages of memory, not zig's default 1 MB).
+_ZIG_FLAGS = [
+    "--target=wasm32-wasi",
+    "-Os",
+    "-mexec-model=reactor",
+    "-Wl,--no-entry",
+    "-Wl,--export=on_start",
+    "-Wl,--import-symbols",
+    "-Wl,-z,stack-size=65536",
+]
+
+
+def _docker_ready() -> bool:
+    """Docker on PATH *and* its daemon answering (Docker Desktop may be installed but stopped)."""
+    if not docker_available():
+        return False
+    try:
+        return subprocess.run(["docker", "info"], capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 # ── CLI parser ───────────────────────────────────────────────────
@@ -63,7 +115,7 @@ def add_move_build_parser(sub: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--local",
         action="store_true",
-        help="Use locally-installed toolchains instead of the Docker image",
+        help="Use local toolchains (pip install \"mpx[local]\") even when Docker is available",
     )
 
 
@@ -146,28 +198,47 @@ def _compile_local(source: Path, output: Path, cwd: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
 
     if ext in (".c", ".cc", ".cpp"):
-        cc = _detect_cc()
-        if not cc:
-            print("❌ WASI SDK not found — install clang for wasm32 or use the Docker image")
-            raise SystemExit(1)
-        cmd = [
-            cc,
-            "--target=wasm32-wasip1",
-            "-nostartfiles",
-            "-Wl,--no-entry",
-            "-Wl,--export=on_start",
-            "-Wl,--import-undefined",
-            "-o", str(output),
-        ]
+        includes: list[str] = []
         for candidate in [source.parent / "include", source.parent.parent / "include", cwd / "include"]:
-            if candidate.is_dir():
-                cmd.extend(["-I", str(candidate)])
-        cmd.append(str(source))
+            if candidate.is_dir() and str(candidate) not in includes:
+                includes.extend(["-I", str(candidate)])
+        cc = _detect_wasi_sdk()
+        zig = None if cc else _zig_cc()
+        cc = cc or (None if zig else _find_binary(["clang"]))
+        if zig:
+            print("  🦎 C compiler: zig (from the ziglang package)")
+            cmd = [*zig, *_ZIG_FLAGS, "-o", str(output), *includes, str(source)]
+        elif cc:
+            cmd = [
+                cc,
+                "--target=wasm32-wasip1",
+                "-nostartfiles",
+                "-Wl,--no-entry",
+                "-Wl,--export=on_start",
+                "-Wl,--import-undefined",
+                "-o", str(output),
+                *includes,
+                str(source),
+            ]
+        else:
+            print("❌ No C compiler for WebAssembly found. The easiest fix (no Docker needed):")
+            print('     pip install "mpx[local]"')
+            raise SystemExit(1)
     elif ext == ".wat":
         wat2wasm = _detect_wat2wasm()
         if not wat2wasm:
-            print("❌ WABT (wat2wasm) not found")
-            raise SystemExit(1)
+            if not _have_wasmtime():
+                print("❌ No WAT compiler found. The easiest fix (no Docker needed):")
+                print('     pip install "mpx[local]"')
+                raise SystemExit(1)
+            import wasmtime
+
+            try:
+                output.write_bytes(wasmtime.wat2wasm(source.read_text(encoding="utf-8")))
+            except Exception as e:  # wasmtime reports the line and column
+                print(f"❌ Compilation failed:\n{e}")
+                raise SystemExit(1)
+            return
         cmd = [wat2wasm, str(source), "-o", str(output)]
     elif ext == ".ts":
         asc = _detect_asc()
@@ -184,6 +255,9 @@ def _compile_local(source: Path, output: Path, cwd: Path) -> None:
         print(f"❌ Compilation failed (exit code {rc})")
         if err:
             print(err)
+        if ext in (".c", ".cc", ".cpp") and cmd[0] == _find_binary(["clang"]) and not _detect_wasi_sdk():
+            print("   This is the system clang, which usually cannot build WebAssembly. Use the")
+            print('   no-Docker toolchain instead:  pip install "mpx[local]"')
         raise SystemExit(1)
 
 
@@ -195,6 +269,15 @@ def _validate(output: Path, cwd: Path, use_docker: bool) -> None:
         print(f"✅ {output.name} is valid")
     else:
         wv = _find_binary(["/opt/wabt/bin/wasm-validate", "wasm-validate"])
+        if not wv and _have_wasmtime():
+            import wasmtime
+
+            try:
+                wasmtime.Module.validate(wasmtime.Engine(), output.read_bytes())
+                print(f"✅ {output.name} is valid")
+            except Exception as e:
+                print(f"❌ {output.name} is INVALID:\n{e}")
+            return
         if not wv:
             print("⚠️  wasm-validate not found — skipping validation")
             return
@@ -209,6 +292,9 @@ def _inspect(output: Path, cwd: Path, use_docker: bool) -> None:
         run_image(MOVE_TOOLCHAIN_IMAGE, ["wasm-objdump", "-x", rel_out], workdir="/work", cwd=str(cwd))
     else:
         wod = _find_binary(["/opt/wabt/bin/wasm-objdump", "wasm-objdump"])
+        if not wod and _have_wasmtime():
+            print(f"🔍 {output.name} imports/exports:\n" + "\n".join(describe_module(output)))
+            return
         if not wod:
             print("⚠️  wasm-objdump not found")
             return
@@ -226,11 +312,58 @@ def _inspect(output: Path, cwd: Path, use_docker: bool) -> None:
             print(f"🔍 {output.name} imports/exports:\n" + "\n".join(lines))
 
 
+def describe_module(path: Path) -> list[str]:
+    """The module's imports and exports with their types (wasmtime), e.g.
+    ``import env.print : (i32, i32) -> i32``."""
+    import wasmtime
+
+    def sig(t) -> str:
+        if isinstance(t, wasmtime.FuncType):
+            params = ", ".join(str(p) for p in t.params)
+            results = ", ".join(str(r) for r in t.results) or "nil"
+            return f"({params}) -> {results}"
+        if isinstance(t, wasmtime.MemoryType):
+            return f"memory, {t.limits.min} page(s) of 64 KB"
+        return type(t).__name__
+
+    module = wasmtime.Module(wasmtime.Engine(), path.read_bytes())
+    lines = [f"  import {i.module}.{i.name} : {sig(i.type)}" for i in module.imports]
+    lines += [f"  export {e.name} : {sig(e.type)}" for e in module.exports]
+    return lines
+
+
+def _check_header(source: Path, cwd: Path) -> None:
+    """Warn when the project's include/mpx_host.h is not the one this mpx ships.
+
+    `mpx move init` copies the header into the project, and the build compiles
+    against that copy. After an mpx upgrade (a new host ABI), an old copy gives
+    a binary the firmware cannot link (docs/MOVE_SKILLS.md)."""
+    if source.suffix.lower() not in (".c", ".cc", ".cpp"):
+        return
+    import importlib.resources
+
+    bundled = importlib.resources.files("mpx_tool.commands.resource.move") / "mpx_host.h"
+    for inc in (source.parent / "include", source.parent.parent / "include", cwd / "include"):
+        header = inc / "mpx_host.h"
+        if header.is_file():
+            if header.read_bytes().replace(b"\r\n", b"\n") != bundled.read_bytes().replace(b"\r\n", b"\n"):
+                print(f"  ⚠️  {header} differs from the header of this mpx {_mpx_version()}.")
+                print(f"     After upgrading mpx, copy the new one over it and rebuild:\n     {bundled}")
+            return
+
+
+def _mpx_version() -> str:
+    from mpx_tool import __version__
+
+    return __version__
+
+
 def cmd_move_build(args: argparse.Namespace) -> None:
     if args.show_toolchains:
         print("🔧 Toolchains:")
         tcs = detect_all()
-        for key, label in [("wasi", "WASI SDK"), ("wabt", "WABT"), ("asc", "AssemblyScript")]:
+        for key, label in [("wasi", "WASI SDK"), ("zig", "zig (C)"), ("wabt", "WABT"),
+                           ("wasmtime", "wasmtime (WAT)"), ("asc", "AssemblyScript")]:
             bin_path = tcs.get(key)
             print(f"  {f'{label}:':<16s} {'✅ ' + bin_path if bin_path else '❌ not found'}")
         print(f"\n  Docker image: {MOVE_TOOLCHAIN_IMAGE}")
@@ -247,15 +380,17 @@ def cmd_move_build(args: argparse.Namespace) -> None:
 
     output = Path(args.output) if args.output else _default_build_output(source)
     cwd = Path.cwd()
+    _check_header(source, cwd)
 
-    use_docker = (not args.local) and docker_available()
+    use_docker = (not args.local) and _docker_ready()
     if use_docker:
         print(f"  🔨 Building in Docker image: {MOVE_TOOLCHAIN_IMAGE}")
+    elif args.local:
+        print("  🖥️  Building with local toolchains (--local)")
+    elif docker_available():
+        print("  ℹ️  Docker is installed but not running — building with local toolchains.")
     else:
-        if args.local:
-            print("  🖥️  Building with local toolchains (--local)")
-        else:
-            print("  ⚠️  Docker not available — using local toolchains (fallback).")
+        print("  🖥️  No Docker — building with local toolchains.")
 
     try:
         if use_docker:

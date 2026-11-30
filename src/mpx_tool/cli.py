@@ -8,7 +8,9 @@ Command surface (design doc §5):
   mpx search | info | versions         # shared marketplace browse
 
   mpx move init|build|upload|run|list|delete   # robot (WASM) skills
+  mpx rl   export|upload|status|use|run|stop|log  # RL skills (policies on the ESP32)
   mpx web  init|seed|list|delete|readme|session|up|down  # web (AWA) skills
+  mpx doctor                           # check toolchains, Docker, the robot
 
   mpx update-manifest [dir]            # shared manifest metadata editor
                                        # (also: mpx move|web update-manifest)
@@ -23,6 +25,7 @@ import argparse
 from mpx_tool import __version__
 from mpx_tool.resources import DEVELOPER_PORTAL_URL, SKILL_TESTER_URL
 from mpx_tool.commands.auth import add_auth_parsers, cmd_login, cmd_logout, cmd_signup
+from mpx_tool.commands.doctor import add_doctor_parser, cmd_doctor
 from mpx_tool.commands.info import add_info_parser, cmd_info
 from mpx_tool.commands.manifest_cmd import add_update_manifest_parser, cmd_update_manifest
 from mpx_tool.commands.publish import add_publish_parser, cmd_publish
@@ -35,6 +38,7 @@ from mpx_tool.commands.move.init import add_move_init_parser, cmd_move_init
 from mpx_tool.commands.move.list_ import add_move_list_parser, cmd_move_list
 from mpx_tool.commands.move.run import add_move_run_parser, cmd_move_run
 from mpx_tool.commands.move.upload import add_move_upload_parser, cmd_move_upload
+from mpx_tool.commands.rl import RL_COMMANDS, add_rl_parsers
 from mpx_tool.commands.web.delete import add_web_delete_parser, cmd_web_delete
 from mpx_tool.commands.web.init import add_web_init_parser, cmd_web_init
 from mpx_tool.commands.web.list_ import add_web_list_parser, cmd_web_list
@@ -53,6 +57,7 @@ _SHARED = {
     "info": cmd_info,
     "versions": cmd_versions,
     "update-manifest": cmd_update_manifest,
+    "doctor": cmd_doctor,
 }
 
 _MOVE = {
@@ -82,7 +87,7 @@ _WEB = {
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mpx",
-        description="MPX developer CLI — robot (WASM) and web (AWA) skills",
+        description="MPX developer CLI — robot (WASM), RL and web (AWA) skills for Mini Pupper 4",
         epilog=(
             "Resources:\n"
             f"  Developer portal: {DEVELOPER_PORTAL_URL}\n"
@@ -116,6 +121,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_info_parser(sub)
     add_versions_parser(sub)
     add_update_manifest_parser(sub)
+    add_doctor_parser(sub)
 
     # ── move family (robot / WASM) ───────────────────────────────
     p_move = sub.add_parser("move", help="Robot (WASM) skill commands")
@@ -127,6 +133,11 @@ def build_parser() -> argparse.ArgumentParser:
     add_move_list_parser(move_sub)
     add_move_delete_parser(move_sub)
     add_update_manifest_parser(move_sub)
+
+    # ── rl family (walk policies on the robot's ESP32) ───────────
+    p_rl = sub.add_parser("rl", help="RL skill commands: export, upload and run walk policies")
+    rl_sub = p_rl.add_subparsers(dest="rl_command", required=True)
+    add_rl_parsers(rl_sub)
 
     # ── web family (merchant web / AWA) ──────────────────────────
     p_web = sub.add_parser("web", help="Web (AWA) skill commands")
@@ -156,6 +167,8 @@ def main(argv: list[str] | None = None) -> None:
             _handle(parser, args, _SHARED, args.command, "command")
         elif args.command == "move":
             _handle(parser, args, _MOVE, args.move_command, "move command")
+        elif args.command == "rl":
+            _handle(parser, args, RL_COMMANDS, args.rl_command, "rl command")
         elif args.command == "web":
             _handle(parser, args, _WEB, args.web_command, "web command")
         else:  # pragma: no cover
@@ -191,7 +204,8 @@ _LEGACY_NOTICE = "⚠️  '{prog}' is deprecated — use 'mpx' instead."
 
 _MOVE_CMDS = {"init", "build", "upload", "run", "list", "ls", "delete"}
 _WEB_CMDS = {"init", "seed", "session", "readme", "list", "delete", "up", "down"}
-_SHARED_CMDS = {"login", "signup", "logout", "publish", "visibility", "search", "info", "versions", "update-manifest"}
+_SHARED_CMDS = {"login", "signup", "logout", "publish", "visibility", "search", "info", "versions", "update-manifest",
+                "doctor"}
 
 
 def _legacy_main(prog: str, family: str, argv: list[str] | None) -> None:

@@ -4,12 +4,20 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mpx"
-version = "0.2.3"
-description = "MPX developer CLI — scaffold, build, test and publish robot (WASM) and web (AWA) skills"
+version = "0.3.0"
+description = "MPX developer CLI — scaffold, build, test and publish robot (WASM), web (AWA) and RL skills for Mini Pupper 4"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
-keywords = ["mpx", "wasm", "awa", "robot", "cli"]
+keywords = ["mpx", "wasm", "awa", "robot", "cli", "reinforcement-learning", "mini-pupper"]
+
+[project.optional-dependencies]
+# Build Move skills without Docker: zig compiles C to WebAssembly, wasmtime
+# compiles WAT and validates/inspects the result. Pure pip wheels, every OS.
+local = ["ziglang>=0.13,<0.18", "wasmtime>=20"]
+# RL skills: `mpx rl export` packs a trained policy into a .mpxp file.
+rl = ["numpy>=1.24"]
+all = ["ziglang>=0.13,<0.18", "wasmtime>=20", "numpy>=1.24"]
 
 [project.scripts]
 mpx = "mpx_tool.cli:main"
@@ -23,3 +31,4 @@ include = ["mpx_tool*"]
 [tool.setuptools.package-data]
 "mpx_tool.commands.resource.move" = ["*"]
 "mpx_tool.commands.resource.web" = ["*"]
+"mpx_tool.rl" = ["data/*.json"]
