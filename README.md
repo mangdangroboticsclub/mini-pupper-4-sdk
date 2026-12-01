@@ -1,199 +1,245 @@
-# mpx
+# Mini Pupper 4 SDK (`mpx`)
 
-**One developer CLI for MPX skills** — scaffold, build, test and publish robot skills
-(WASM, the `move` family) and merchant web skills (AWA, the `web` family).
+**The developer toolkit for Mini Pupper 4.** One command-line tool, `mpx`, to create skills
+for the robot, try them on the real robot, and publish them in the MangDang skill store.
+
+| Skill type | What it is | Runs on | Docker needed? |
+|---|---|---|---|
+| **Move skills** | Robot programs in C, WAT or TypeScript, compiled to WebAssembly | the robot's ESP32 | **No** |
+| **RL skills** | Walk policies trained with reinforcement learning in simulation | the robot's ESP32, at 50 Hz | **No** |
+| **Web skills** | JavaScript automations run by the MangDang cloud worker | the cloud | only to test locally |
+
+```
+ your computer                                   Mini Pupper 4
+ ┌─────────────────────────────────┐   Wi-Fi    ┌────────────────────────────┐
+ │ mpx move build  → skill.wasm    │ ─────────> │ /v1/skills  (WASM sandbox)  │
+ │ mpx rl export   → policy.mpxp   │ ─────────> │ /v1/policy  (RL runner)     │
+ │ mpx publish     → skill store   │            │ ESP32-S3, mpx-dog firmware  │
+ └─────────────────────────────────┘            └────────────────────────────┘
+```
+
+---
+
+## Contents
+
+1. [Requirements](#requirements)
+2. [Install](#install)
+3. [Connect to the robot](#connect-to-the-robot)
+4. [Quick start: a Move skill](#quick-start-a-move-skill)
+5. [Quick start: an RL skill](#quick-start-an-rl-skill)
+6. [Quick start: a Web skill](#quick-start-a-web-skill)
+7. [Examples](#examples)
+8. [Command reference](#command-reference)
+9. [Documentation](#documentation)
+10. [Troubleshooting](#troubleshooting)
+11. [Related repositories](#related-repositories)
+
+---
+
+## Requirements
+
+| | Needed for |
+|---|---|
+| **Python 3.10+** (Windows, macOS or Linux) | everything |
+| A Mini Pupper 4 with the current firmware (`mpx-dog`) | running skills on the robot |
+| Linux + NVIDIA GPU | *training* RL policies only (in [mini_pupper_4_rl](https://github.com/mangdangroboticsclub/mini_pupper_4_rl)) |
+| Docker (optional) | testing Web skills locally; an alternative toolchain for Move skills |
+
+**You do not need Docker** to build Move skills or to export and run RL skills: the `local`
+extra installs a complete WebAssembly toolchain with `pip` (zig for C, wasmtime for WAT).
 
 ## Install
 
+Create a virtual environment and install `mpx` with everything that needs no Docker:
+
+**Windows (PowerShell)**
+```powershell
+py -m venv $HOME\mpx-venv
+& $HOME\mpx-venv\Scripts\Activate.ps1
+pip install "mpx[all] @ https://github.com/mangdangroboticsclub/mini_pupper_4_sdk/archive/refs/heads/main.zip"
+```
+
+**macOS / Linux**
 ```bash
-pipx install mpx            # recommended, works on Windows/macOS/Linux
+python3 -m venv ~/mpx-venv
+source ~/mpx-venv/bin/activate
+pip install "mpx[all] @ https://github.com/mangdangroboticsclub/mini_pupper_4_sdk/archive/refs/heads/main.zip"
 ```
 
-## Upgrading the tool
-
-The tool ships the skill SDK header (`mpx_tool/commands/resource/move/mpx_host.h`)
-inside the package, and `mpx move build` compiles your source against *that* copy.
-The bundled C, AssemblyScript and WAT declarations cover all 107 functions in
-host ABI v9. A firmware release that changes host-function signatures therefore only reaches
-your skills after the CLI itself is upgraded — editing an `include/` copy in your
-project is not enough, because the build does not use it.
-
+Then check the setup:
 ```bash
-pipx upgrade mpx                                   # installed from PyPI
-pipx install --force /path/to/mpx-tool             # installed from a local checkout
-mpx --version                                      # confirm the new version
+mpx --version
+mpx doctor
 ```
 
-`pipx upgrade mpx` reports `unchanged ... installed from the local source` for a
-local checkout, and that is not an error: a local install is only refreshed by
-re-running `pipx install --force` on the directory (or `pipx reinstall mpx`).
+| Extra | Installs | For |
+|---|---|---|
+| `mpx[local]` | `ziglang`, `wasmtime` | building Move skills without Docker |
+| `mpx[rl]` | `numpy` | `mpx rl export` |
+| `mpx[all]` | both | recommended |
 
-After upgrading, rebuild every project (`rm -rf build && mpx move build src/<name>.c`);
-binaries produced by the previous tool keep the old import types and are not
-repaired by re-uploading them. See the next section for the whole procedure.
+> Do not run `pip install mpx` on its own: the `mpx` name on PyPI belongs to an unrelated
+> package. Install from this repository as shown above.
 
-## Upgrading skills to a new host ABI
+Other ways to install (from a clone for development, with `pipx`, with Docker) and per-OS
+notes are in [docs/INSTALL.md](docs/INSTALL.md).
 
-The firmware registers each host function as a WAMR native symbol with an exact
-signature string — `($i)i`, `(fff)i`, `()i` and so on. WAMR requires the type a
-skill *imports* to match that string character for character; a mismatch does not
-warn at build time, it fails at runtime on the robot, on the first call:
+## Connect to the robot
 
-```
-failed to check signature '($i)i' and resolve pointer params for import function (env print)
-warning: failed to link import function (env, print)
-E wasm_sandbox: WASM execution failed: Exception: failed to call unlinked import function (env, print)
-```
+`mpx` talks to the robot over HTTP, so every command that talks to the robot needs its
+address. Put the robot and your computer on the same Wi-Fi, then:
 
-Those three lines mean one thing: **the binary was built against an older SDK
-header than the firmware implements**. Nothing is wrong with the upload, the
-network or the marketplace.
-
-Upgrade procedure:
-
-1. Upgrade the CLI, so the bundled header matches the firmware (previous section).
-2. Delete the stale output: `rm -rf build` (an incremental build can keep an old
-   object; the import types live in the linked module, not in your source).
-3. Rebuild: `mpx move build src/<name>.c`.
-4. Confirm the result column changed:
-   `mpx move build src/<name>.c --inspect` — every host import must show its
-   return type, e.g. `env.print : (i32, i32) -> i32`, not `-> nil`.
-5. Upload and run: `mpx move upload build/<name>.wasm` then `mpx move run <name>.wasm`.
-6. If it still traps, the firmware and the CLI disagree on the ABI version: call
-   `mpx_abi_version()` in the skill (or read it from the firmware source) and
-   upgrade whichever side is older. As of host ABI v2, `print`, `robot_gait`,
-   `robot_set_config`, `robot_delay_ms`, the `robot_ik_*` family and the other
-   setter host functions return `int` (0 or a negative error code) instead of
-   `void`.
-
-A v1 binary can never be made to run on v2 firmware and a v2 binary cannot run on
-v1 firmware — recompile, do not re-upload. Publish the rebuild so the marketplace
-stops serving the old bytes.
-
-## Command surface
+1. **Read the IP on the robot's screen**, for example `192.168.1.50`. It can change from day
+   to day (your router gives it out), so read it again each time you start working.
+2. **Add `--ip <that IP>` to every robot command**: `upload`, `run`, `list`, `delete`, and
+   every `mpx rl` command except `export`.
 
 ```bash
-# Account & marketplace (shared)
-mpx signup <username>
-mpx login <username>
-mpx logout
-mpx publish [dir] [--price AMOUNT] [--currency ISO] [--force]
-mpx visibility <skill_id> <public|hidden>
-mpx search [query]
-mpx info <skill_id>
-mpx versions <skill_id>
-mpx update-manifest [dir]   # edit manifest.json metadata (also: mpx move|web update-manifest)
+mpx doctor --robot --ip 192.168.1.50          # check: ✅ Reachable
+mpx move upload build/hello.wasm --ip 192.168.1.50
+mpx rl run --vx 0.05 --seconds 5 --ip 192.168.1.50
+```
 
-# Robot skills (WASM)
-mpx move init <name> --lang c|wat|ts
-mpx move build <src> [--validate] [--inspect]
-mpx move upload <x.wasm>
-mpx move run <skill>
-mpx move list
-mpx move delete <skill>
+`build`, `init` and `rl export` work on your computer only and take no `--ip`.
 
-# Web skills (AWA)
-mpx web init <domain>
-mpx web up                  # start worker + GCS (auto-pull Docker Hub images)
-mpx web seed <domain>
+| How you connect | Robot address | `--ip` |
+|---|---|---|
+| Same Wi-Fi as your computer | the IP on the robot's screen | **needed**, every time |
+| The robot's own hotspot `MP4-XXXXXX` | always `192.168.2.1` | not needed (the default) |
+
+`--ip` always wins. To skip typing it for a whole terminal session, you can set it once with
+`$env:MPX_HOST = "192.168.1.50"` (PowerShell) or `export MPX_HOST=192.168.1.50`
+(macOS, Linux). That setting is forgotten when you close the terminal.
+
+## Quick start: a Move skill
+
+```bash
+mpx move init hello --lang c --yes      # create a project: src/hello.c, include/, manifest.json
+cd hello
+mpx move build src/hello.c --validate   # → build/hello.wasm (no Docker needed)
+mpx move upload build/hello.wasm --ip <robot IP>   # copy it to the robot (IP: on its screen)
+mpx move run hello.wasm --ip <robot IP>            # run it: the robot walks forward for 2 s
+```
+
+The robot's API (`robot_gait`, `robot_set_body_pose`, servos, IMU, display, sound, …) is declared in
+`include/mpx_host.h`. The whole workflow is in [docs/MOVE_SKILLS.md](docs/MOVE_SKILLS.md):
+languages, the API, testing in the browser, and upgrading.
+
+## Quick start: an RL skill
+
+RL skills are walk policies trained in simulation
+([mini_pupper_4_sim](https://github.com/mangdangroboticsclub/mini_pupper_4_sim) +
+[mini_pupper_4_rl](https://github.com/mangdangroboticsclub/mini_pupper_4_rl)). The robot's
+ESP32 runs them itself at 50 Hz. Try the shipped walker first:
+
+```bash
+git clone https://github.com/mangdangroboticsclub/mini_pupper_4_rl.git
+mpx rl export mini_pupper_4_rl/mp4_rl/skills/walker/policies/sku2   # → build/walker_sku2.mpxp
+mpx rl upload build/walker_sku2.mpxp --ip <robot IP>    # saved and self-tested as "custom"
+mpx rl run --vx 0.05 --seconds 10 --ip <robot IP>       # stand 2 s, walk 10 s; Ctrl+C stops at once
+mpx rl log -o run.csv --ip <robot IP>                   # the run, step by step
+```
+
+Use `policies/sku1` for an SKU1 robot. The same walker is in
+[examples/rl_walker](examples/rl_walker/), so you can skip the clone. **Start every new policy
+with the robot lifted on a stand.** Training your own policy, evaluating it in simulation, safety and troubleshooting:
+[docs/RL_SKILLS.md](docs/RL_SKILLS.md).
+
+## Quick start: a Web skill
+
+```bash
+mpx web init shop.example.com      # manifest.json, skill.js, GUIDE.md
+mpx web up                         # local AWA worker + storage (Docker)
+mpx web seed shop.example.com      # load the skill into the local worker
 mpx web session start <skill_id> --robot <uuid>
-mpx web session list | get | action | end
-mpx web list
-mpx web readme <skill_id>
-mpx web delete <domain>
-mpx web down
 ```
 
-## Scaffolding
+See the generated `GUIDE.md`, and [docs/PUBLISHING.md](docs/PUBLISHING.md) to publish.
 
-Both `init` commands follow one contract: same flags, same prompt order, same
-slug-collision check, same exit codes, same console summary.
+## Examples
+
+Ready-to-run projects in [`examples/`](examples/), each with a step-by-step README:
+
+| Example | Type | What it shows |
+|---|---|---|
+| [hello_dance](examples/hello_dance/) | Move skill (C) | a face, a look around, a wiggle, a walk and a turn: build → upload → run, then make it yours |
+| [rl_walker](examples/rl_walker/) | RL skill | the trained walker for SKU1 and SKU2: export → upload → run, and `walk_pattern.py` to script a route from Python |
 
 ```bash
-mpx move init <name> --lang c|wat|ts      # -> Makefile, src/, include/, GUIDE.md
-mpx web init <domain> | <slug>@<domain>   # -> manifest.json, skill.js, GUIDE.md
+cd examples/hello_dance
+mpx move build src/hello_dance.c
+mpx move upload build/hello_dance.wasm --ip <robot IP>
+mpx move run hello_dance.wasm --ip <robot IP>
+
+cd ../rl_walker
+mpx rl export policies/sku2
+mpx rl upload build/rl_walker_sku2.mpxp --ip <robot IP>
+mpx rl run --vx 0.05 --seconds 5 --ip <robot IP>
 ```
 
-Flags shared by both:
+## Command reference
 
-```bash
---dir/-d DIR      output directory (default: ./<target>)
---slug/-s SLUG    marketplace slug (default: derived from name/domain)
---title/-t TITLE  marketplace title
---version V       initial version (default: 1.0.0, must be X.Y.Z)
---yes/-y          accept defaults, never prompt
-```
+| Command | Description |
+|---|---|
+| `mpx doctor [--robot]` | check Python, toolchains, Docker and (optionally) the robot |
+| **Move skills** | |
+| `mpx move init <name> --lang c\|wat\|ts` | create a project |
+| `mpx move build <src> [--validate] [--inspect] [--local]` | compile to `.wasm` (Docker if running, else local) |
+| `mpx move upload <x.wasm>` · `mpx move run <x.wasm>` | install on the robot · run it |
+| `mpx move list` · `mpx move delete <x.wasm>` | manage the robot's skills |
+| **RL skills** | |
+| `mpx rl export <policy dir> [-o x.mpxp]` | pack a trained policy for the robot |
+| `mpx rl upload <x.mpxp>` | install it on the robot as `custom` |
+| `mpx rl status` · `mpx rl use <name>` | what the robot has loaded · switch policy |
+| `mpx rl run [--vx --vy --wz --seconds --dry]` · `mpx rl stop` | run it (Ctrl+C stops) · stop |
+| `mpx rl log [-o run.csv]` | download the last run's log |
+| **Web skills** | |
+| `mpx web init\|seed\|session\|list\|readme\|delete\|up\|down` | build and test Web skills |
+| **Store** | |
+| `mpx signup` · `mpx login` · `mpx logout` | your developer account |
+| `mpx publish [dir] [--price N --currency ISO]` | publish or update a skill |
+| `mpx visibility <id> public\|hidden` | show or hide a listing |
+| `mpx search` · `mpx info <id>` · `mpx versions <id>` | browse the store |
+| `mpx update-manifest [dir]` | edit `manifest.json` metadata |
 
-On a TTY without `--yes`, both prompt for slug → title → version and warn when the
-slug is already taken on the gateway. An existing target directory fails with
-exit code `1`.
+Every command has `--help`. Robot commands take `--ip` / `--port` (environment: `MPX_HOST`,
+`MPX_PORT`).
 
-## Project metadata
+## Documentation
 
-Each scaffolded project has a `manifest.json` that `mpx publish` reads:
+| Guide | Contents |
+|---|---|
+| [docs/INSTALL.md](docs/INSTALL.md) | installing on Windows, macOS and Linux, with or without Docker |
+| [docs/MOVE_SKILLS.md](docs/MOVE_SKILLS.md) | writing, building, testing and upgrading Move skills |
+| [docs/RL_SKILLS.md](docs/RL_SKILLS.md) | from training in simulation to the real robot |
+| [docs/PUBLISHING.md](docs/PUBLISHING.md) | manifest metadata, prices, visibility, the store |
+| [docs/001-consolidated-cli-design.md](docs/001-consolidated-cli-design.md) | design of the CLI |
 
-- **Both families** — `slug`, `title`, `version`, `readme`, `skill_type`,
-  `source_language`, `tags`, `icon_url`
-- **Web only** — `domain`, `actions`, `capabilities`, `urls`, `timeout`,
-  `memoryLimitMB`
+## Troubleshooting
 
-The generated `GUIDE.md` documents its family's fields and ends with an
-**"Updating this GUIDE and the manifest metadata"** section: the field table, a
-checklist for behavior changes, and how to re-publish.
+| Problem | Fix |
+|---|---|
+| `No C compiler for WebAssembly` | `pip install "mpx[local]"`, then `mpx doctor` |
+| `Docker is installed but not running` | fine: `mpx` builds locally. Start Docker Desktop only if you want the Docker toolchain. |
+| `Connection to 192.168.2.1:80 failed` | you left out `--ip`: add `--ip` with the IP on the robot's screen (or join its hotspot) |
+| `Connection to 192.168.1.x:80 failed` | the robot's IP changed: read it on its screen again; same Wi-Fi as your computer? |
+| `failed to call unlinked import function` on the robot | the skill was built against an older SDK: upgrade `mpx` and rebuild ([details](docs/MOVE_SKILLS.md#upgrading-to-a-new-host-abi)) |
+| `mpx rl upload`: `HTTP 404` | the robot's firmware has no policy upload yet: flash the current firmware |
+| `mpx rl run`: `trained for sku1, this robot is sku2` | export the policy for your robot model (`policies/sku2`), or use `--force` if you know it fits |
 
-Edit metadata through the CLI rather than by hand:
+More in each guide's troubleshooting section.
 
-```bash
-mpx update-manifest .        # or: mpx move update-manifest . / mpx web update-manifest .
-```
+## Related repositories
 
-It prompts per field with the current value as the default. For scripted updates
-pass `--slug/--title/--version/--readme/--domain/--tags/--icon-url`, and
-`--dry-run` to preview. Keep the GUIDE prose in sync manually — no generator
-rewrites it.
+| Repository | What it holds |
+|---|---|
+| [mini_pupper_4_sim](https://github.com/mangdangroboticsclub/mini_pupper_4_sim) | robot models, measured data, servo models, simulation scenes (`mp4_sim`) |
+| [mini_pupper_4_rl](https://github.com/mangdangroboticsclub/mini_pupper_4_rl) | RL policies (walker, get-up): training, evaluation, export |
+| [mini_pupper_4_mcu](https://github.com/mangdangroboticsclub/mini_pupper_4_mcu) | the robot firmware (ESP32-S3) |
 
-## Publishing to the store
+Developer portal: <https://skills.mangdang.org/> · Move skill tester:
+<https://md-robotics-mp4-skill-tester.static.hf.space/>
 
-`tags` is an array of up to 16 short strings used as storefront subcategories.
-`icon_url` is an optional HTTPS image URL; the MiniPupper eyes remain the
-fallback when it is empty or the image cannot load.
+## License
 
-```json
-{
-  "tags": ["dance", "gaits"],
-  "icon_url": "https://cdn.example.com/skills/dance.png"
-}
-```
-
-Prices use normal major-unit currency amounts. The CLI checks that the currency
-is supported by the payment provider and validates its decimal precision before
-uploading the artifact.
-
-```bash
-mpx publish . --price 4.99 --currency USD
-mpx publish . --price 100 --currency JPY    # JPY accepts no decimals
-```
-
-Omitting `--price` leaves an existing listing's price unchanged; a new listing
-defaults to free. Likewise, omitted `tags`/`icon_url` preserve existing metadata;
-use an empty tag array or empty icon URL to clear them explicitly. New skills
-start hidden, including after publication. Make a skill visible only when it is
-ready, or hide it again, with:
-
-```bash
-mpx visibility <skill_id> public
-mpx visibility <skill_id> hidden
-```
-
-Re-publishing a new version does not reset existing visibility. Manage the
-listing in the [developer portal](https://skills.mangdang.org/) and test Move
-skills in the [Move Skill Tester](https://md-robotics-mp4-skill-tester.static.hf.space/).
-
-## Prerequisites
-
-- Python ≥ 3.10 (stdlib only, no external packages)
-- Docker (toolchain image for `mpx move build`; AWA worker + GCS for `mpx web`)
-
-## Design
-
-See `docs/001-consolidated-cli-design.md`.
+Apache-2.0. See [LICENSE](LICENSE).

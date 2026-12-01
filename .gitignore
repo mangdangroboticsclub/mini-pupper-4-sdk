@@ -58,3 +58,6 @@ twine/
 *~
 .DS_Store
 Thumbs.db
+
+# ── RL policies exported by `mpx rl export` ─────────────────────
+*.mpxp

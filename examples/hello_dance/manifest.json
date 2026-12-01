@@ -1,0 +1,13 @@
+{
+  "slug": "hello_dance",
+  "title": "Hello Dance",
+  "skill_type": "WASM",
+  "source_language": "c",
+  "version": "1.0.0",
+  "readme": "Mini Pupper says hello: a happy face, a look around, a wiggle, a short walk and a turn.",
+  "tags": [
+    "example",
+    "dance"
+  ],
+  "icon_url": ""
+}

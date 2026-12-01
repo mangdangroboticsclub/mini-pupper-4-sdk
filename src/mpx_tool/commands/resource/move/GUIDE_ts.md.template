@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **AssemblyScript** — `npm install -g assemblyscript`
+- **AssemblyScript** — `npm install -g assemblyscript` (needs Node.js), or a running Docker
 
 ## Quick Start
 
