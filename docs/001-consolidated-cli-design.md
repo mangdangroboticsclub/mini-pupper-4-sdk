@@ -375,7 +375,7 @@ So using each family is straightforward: `mpx move build` handles its own image 
 ## 9. Decisions (resolved)
 
 1. **Top-level name.** `mpx` is the PyPI package name *and* the console command / entry point.
-2. **Default gateway URL.** `http://skills.mangdang.org:8080`, overridable via `MPX_GATEWAY_URL`.
+2. **Default gateway URL.** `http://pay.mangdang.org`, overridable via `MPX_GATEWAY_URL`.
 3. **Auth / state files.** Unify into a **single** session token + state file set (no per-family split). Existing `~/.mpx-cli-token` / `~/.mpx-awa-token` credentials are migrated once on first run.
 4. **Command naming.** Confirmed: the robot toolchain flow lives uniformly under `mpx move …` (including `mpx move list`) — one grouper so a future rename is a single change. Verbs `build`, `seed`, `session` are kept as-is. See §5.6. Legacy `mpx-cli` / `mpx-awa` aliases are retained only during the transition window.
 5. **Porting source.** The redundant `mpx-awa-service` copy is removed; the `web` family is ported from the canonical `mpx-cloud-sdk/mpx-awa`.

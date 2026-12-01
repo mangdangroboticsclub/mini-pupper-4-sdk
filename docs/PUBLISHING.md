@@ -87,4 +87,4 @@ mpx visibility <skill_id> hidden
 ```
 
 Publishing a new version does not change the visibility. Manage listings in the
-[developer portal](https://skills.mangdang.org/).
+[developer portal](https://pay.mangdang.org/).

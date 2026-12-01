@@ -237,8 +237,8 @@ More in each guide's troubleshooting section.
 | [mini_pupper_4_rl](https://github.com/mangdangroboticsclub/mini_pupper_4_rl) | RL policies (walker, get-up): training, evaluation, export |
 | [mini_pupper_4_mcu](https://github.com/mangdangroboticsclub/mini_pupper_4_mcu) | the robot firmware (ESP32-S3) |
 
-Developer portal: <https://skills.mangdang.org/> · Move skill tester:
-<https://md-robotics-mp4-skill-tester.static.hf.space/>
+Developer portal: <https://pay.mangdang.org/> · Move skill tester:
+<https://md-robotics-mp4-skill-tester.hf.space/>
 
 ## License
 
