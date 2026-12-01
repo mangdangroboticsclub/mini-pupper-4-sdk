@@ -1,16 +1,18 @@
-"""Shared publish command — one code path for WASM (move) and AWA (web) skills.
+"""Shared publish command for WASM (move), RL and AWA (web) skills.
 
 The skill family is detected from the project's ``manifest.json``
 (``skill_type``), and the artifact is found accordingly:
 
   - ``skill_type: WASM``  → ``build/*.wasm`` (or ``src/*.wasm``)
-  - anything else         → ``skill.js`` (JavaScript artifact)
+  - ``skill_type: RL``    → the manifest's relative ``artifact`` (.mpxp)
+  - ``skill_type: AWA``   → ``skill.js`` (JavaScript artifact)
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -18,6 +20,7 @@ from pathlib import Path
 from mpx_tool.currency import parse_price_minor
 from mpx_tool.manifest import parse_semver, write_manifest
 from mpx_tool.resources import DEVELOPER_PORTAL_URL, SKILL_TESTER_URL
+from mpx_tool.rl import PolicyValidationError, inspect_policy
 from mpx_tool.storefront import normalise_manifest_metadata
 from mpx_tool.sdk.auth import (
     get_username_from_token,
@@ -122,6 +125,35 @@ def _find_wasm(skill_dir: Path) -> Path | None:
     return None
 
 
+def _find_rl_policy(skill_dir: Path, declared: object) -> tuple[Path, str]:
+    """Resolve a policy inside the project and return its portable path."""
+    if declared is not None:
+        if not isinstance(declared, str) or not declared.strip():
+            raise ValueError("RL manifest field 'artifact' must be a non-empty relative path.")
+        candidate = Path(declared)
+        if candidate.is_absolute():
+            raise ValueError("RL manifest field 'artifact' must be relative to the skill directory.")
+        policy_path = (skill_dir / candidate).resolve()
+        try:
+            relative = policy_path.relative_to(skill_dir)
+        except ValueError:
+            raise ValueError("RL policy artifact must be inside the skill directory.") from None
+        if not policy_path.is_file():
+            raise ValueError(f"RL policy artifact not found: {policy_path}")
+        return policy_path, relative.as_posix()
+
+    candidates = sorted((skill_dir / "build").glob("*.mpxp")) + sorted(skill_dir.glob("*.mpxp"))
+    if not candidates:
+        raise ValueError(
+            "No .mpxp policy found in build/ or the skill directory. "
+            "Run 'mpx rl export' and 'mpx rl manifest' first."
+        )
+    if len(candidates) > 1:
+        raise ValueError("Several .mpxp policies found; set 'artifact' in manifest.json.")
+    policy_path = candidates[0].resolve()
+    return policy_path, policy_path.relative_to(skill_dir).as_posix()
+
+
 # ── Main flow ────────────────────────────────────────────────────
 
 def cmd_publish(args: argparse.Namespace) -> None:
@@ -143,7 +175,7 @@ def cmd_publish(args: argparse.Namespace) -> None:
     manifest_path = skill_dir / "manifest.json"
     if not manifest_path.exists():
         print(f"❌ No manifest.json found in {skill_dir}", file=sys.stderr)
-        print("   Run 'mpx move init' or 'mpx web init' to scaffold a project.")
+        print("   Run 'mpx move init', 'mpx rl manifest <policy.mpxp>' or 'mpx web init' first.")
         sys.exit(1)
 
     try:
@@ -195,15 +227,40 @@ def cmd_publish(args: argparse.Namespace) -> None:
         manifest["source_language"] = source_language
         manifest["username"] = username
         print(f"📦 WASM skill — {wasm_path} ({wasm_size / 1024:.1f} KB)")
-    else:
-        supported = {"AWA", "CAPABILITY"}
-        if skill_type not in supported:
-            print(
-                f"❌ Unsupported skill_type \"{manifest.get('skill_type')}\" in manifest.json. "
-                f"Supported: {', '.join(sorted(supported))}.",
-                file=sys.stderr,
-            )
+    elif skill_type == "RL":
+        try:
+            policy_path, artifact = _find_rl_policy(skill_dir, manifest.get("artifact"))
+            policy = inspect_policy(policy_path)
+            policy_data = policy_path.read_bytes()
+            if (
+                len(policy_data) != policy["size_bytes"]
+                or hashlib.sha256(policy_data).hexdigest() != policy["sha256"]
+            ):
+                raise ValueError("RL policy changed while it was being prepared; try again.")
+        except (OSError, PolicyValidationError, ValueError) as e:
+            print(f"❌ {e}", file=sys.stderr)
             sys.exit(1)
+
+        source_language = "mpxp"
+        artifact_b64 = base64.b64encode(policy_data).decode("ascii")
+        # The binary is authoritative: stale hand-edited compatibility or
+        # digest metadata must never be sent to the marketplace.
+        manifest.update({
+            "skill_type": "RL",
+            "source_language": source_language,
+            "artifact": artifact,
+            "robot": policy["robot"],
+            "policy_name": policy["name"],
+            "policy_kind": policy["kind"],
+            "policy_format_version": policy["format_version"],
+            "artifact_sha256": policy["sha256"],
+            "artifact_size_bytes": policy["size_bytes"],
+        })
+        print(
+            f"📦 RL {policy['kind']} policy — {policy_path} "
+            f"({policy['size_bytes']} bytes, {policy['robot']})"
+        )
+    elif skill_type in {"AWA", "CAPABILITY"}:
         skill_path = skill_dir / "skill.js"
         if not skill_path.exists():
             print(f"❌ {skill_path} not found.", file=sys.stderr)
@@ -214,6 +271,13 @@ def cmd_publish(args: argparse.Namespace) -> None:
         manifest["skill_type"] = skill_type
         manifest["source_language"] = source_language
         print(f"📦 {skill_type} skill — {skill_path} ({skill_path.stat().st_size} bytes)")
+    else:
+        print(
+            f"❌ Unsupported skill_type \"{manifest.get('skill_type')}\" in manifest.json. "
+            "Supported: AWA, CAPABILITY, RL, WASM.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
 
     skill_id = f"{username}~{slug}"
 

@@ -1,8 +1,9 @@
 """Skill manifest helpers shared by ``init``, ``publish`` and ``update-manifest``.
 
-One manifest contract serves both skill families:
+One manifest contract serves all skill families:
 
   * ``skill_type: WASM`` → robot (``mpx move …``) skills
+  * ``skill_type: RL`` → robot policies (``mpx rl …``)
   * ``skill_type: AWA`` / ``CAPABILITY`` → web (``mpx web …``) skills
 
 The manifest is the source of truth for what ``mpx publish`` ships, so the
@@ -56,7 +57,11 @@ def is_wasm(manifest: dict) -> bool:
 
 
 def family_label(manifest: dict) -> str:
-    return "move" if is_wasm(manifest) else "web"
+    if is_wasm(manifest):
+        return "move"
+    if str(manifest.get("skill_type", "")).upper() == "RL":
+        return "rl"
+    return "web"
 
 
 # ── Docs embedded into scaffolded projects ───────────────────────

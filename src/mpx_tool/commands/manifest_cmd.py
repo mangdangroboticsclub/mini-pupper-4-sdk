@@ -1,7 +1,7 @@
 """mpx update-manifest — interactively edit a project's manifest metadata.
 
-Shared by both families (registered as a top-level command and under
-``mpx move …`` / ``mpx web …``), because ``mpx publish`` reads one manifest
+Shared by all families (registered as a top-level command and under
+``mpx move …`` / ``mpx rl …`` / ``mpx web …``), because ``mpx publish`` reads one manifest
 contract regardless of ``skill_type``.
 
 Interactive mode prompts for each editable field with the current value as the
@@ -20,10 +20,10 @@ import sys
 from pathlib import Path
 
 from mpx_tool.commands.scaffold import prompt
-from mpx_tool.manifest import family_label, is_wasm, parse_semver, read_manifest, write_manifest
+from mpx_tool.manifest import family_label, parse_semver, read_manifest, write_manifest
 from mpx_tool.storefront import normalise_icon_url, normalise_tags
 
-# Editable fields, in prompt order. `applies_to_web` fields are skipped for WASM.
+# Editable fields, in prompt order. Web-only fields are skipped for WASM and RL.
 _EDITABLE: tuple[tuple[str, str, bool], ...] = (
     ("slug", "Slug (short marketplace identifier)", True),
     ("title", "Title", True),
@@ -87,18 +87,18 @@ def cmd_update_manifest(args: argparse.Namespace) -> None:
         manifest_path, manifest = read_manifest(skill_dir)
     except ValueError as e:
         print(f"❌ {e}", file=sys.stderr)
-        print("   Run 'mpx move init' or 'mpx web init' to scaffold a project.", file=sys.stderr)
+        print("   Run 'mpx move init', 'mpx rl manifest <policy.mpxp>' or 'mpx web init' first.", file=sys.stderr)
         sys.exit(1)
 
-    wasm = is_wasm(manifest)
     family = family_label(manifest)
+    web = family == "web"
 
     provided = {
         field: getattr(args, flag)
         for flag, field in _FLAG_TO_FIELD.items()
         if getattr(args, flag, None) is not None
     }
-    if provided.get("domain") is not None and wasm:
+    if provided.get("domain") is not None and not web:
         print("❌ '--domain' only applies to web (AWA) skills.", file=sys.stderr)
         sys.exit(1)
     if provided.get("version") is not None and parse_semver(provided["version"]) is None:
@@ -122,7 +122,7 @@ def cmd_update_manifest(args: argparse.Namespace) -> None:
     elif interactive:
         print(f"\n  ✏️  Editing {manifest_path}\n")
         for field, question, applies_to_web in _EDITABLE:
-            if not applies_to_web and wasm:
+            if not applies_to_web and not web:
                 continue
             if field not in manifest and field == "domain":
                 continue  # only offer domain when the manifest already declares one
@@ -142,7 +142,7 @@ def cmd_update_manifest(args: argparse.Namespace) -> None:
     else:
         print(f"  {manifest_path} (skill_type={manifest.get('skill_type', 'AWA')})")
         for field, _question, applies_to_web in _EDITABLE:
-            if not applies_to_web and wasm:
+            if not applies_to_web and not web:
                 continue
             if field in manifest:
                 print(f"    {field:<10} {manifest[field]}")

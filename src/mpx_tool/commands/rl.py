@@ -1,6 +1,7 @@
 """mpx rl — RL skills: export a trained walk policy, put it on the robot, run it.
 
     mpx rl export <policy dir> [-o walker.mpxp]   pack it (numpy only)
+    mpx rl manifest walker.mpxp                   generate its marketplace manifest
     mpx rl upload walker.mpxp                     the robot saves and self-tests it as "custom"
     mpx rl status                                 what the robot has loaded, its built-ins, the last run
     mpx rl use <name>                             switch the walk: custom, or a built-in
@@ -34,6 +35,16 @@ def _robot_args(p: argparse.ArgumentParser) -> None:
 
 
 def add_rl_parsers(sub: argparse._SubParsersAction) -> None:
+    p = sub.add_parser("manifest", help="Generate manifest.json for an exported .mpxp policy")
+    p.add_argument("mpxp", help="Policy file from `mpx rl export`")
+    p.add_argument("-o", "--out", default="manifest.json",
+                   help="Manifest path (default: ./manifest.json; the policy must be below its directory)")
+    p.add_argument("--slug", "-s", default=None, help="Marketplace slug (default: the policy name)")
+    p.add_argument("--title", "-t", default=None, help="Marketplace title")
+    p.add_argument("--version", default="1.0.0", help="Initial version (default: 1.0.0)")
+    p.add_argument("--readme", default=None, help="One-paragraph marketplace summary")
+    p.add_argument("--force", action="store_true", help="Overwrite an existing manifest")
+
     p = sub.add_parser("export", help="Pack a trained policy folder into a .mpxp file")
     p.add_argument("policy", help="Policy folder with policy.npz (e.g. mp4_rl/skills/walker/policies/sku2)")
     p.add_argument("-o", "--out", default=None, help="Output file (default: build/<name>.mpxp)")
@@ -102,6 +113,61 @@ def _describe(st: dict) -> str:
 
 # ── commands ─────────────────────────────────────────────────────
 
+def cmd_rl_manifest(args: argparse.Namespace) -> None:
+    """Generate a portable RL project manifest without requiring numpy."""
+    from mpx_tool.commands.scaffold import derive_slug, require_semver, require_slug
+    from mpx_tool.manifest import write_manifest
+    from mpx_tool.rl import PolicyValidationError, inspect_policy
+
+    policy_path = Path(args.mpxp).resolve()
+    manifest_path = Path(args.out).resolve()
+    if manifest_path.exists() and not args.force:
+        _fail(f"{manifest_path} already exists; pass --force to overwrite it")
+    if not policy_path.is_file():
+        _fail(f"File not found: {policy_path}")
+    try:
+        meta = inspect_policy(policy_path)
+    except PolicyValidationError as e:
+        _fail(str(e))
+
+    project_dir = manifest_path.parent
+    try:
+        artifact = policy_path.relative_to(project_dir).as_posix()
+    except ValueError:
+        _fail(
+            f"Policy {policy_path} is outside the manifest directory {project_dir}. "
+            "Move it into the project or write the manifest above it."
+        )
+
+    name = str(meta["name"])
+    slug = require_slug(args.slug or derive_slug(name))
+    version = require_semver(args.version)
+    kind = str(meta["kind"])
+    robot = str(meta["robot"])
+    manifest = {
+        "slug": slug,
+        "title": args.title or f"{name} — Mini Pupper 4 RL skill",
+        "skill_type": "RL",
+        "source_language": "mpxp",
+        "version": version,
+        "readme": args.readme or f"An RL {kind} policy for Mini Pupper 4 {robot.upper()}.",
+        "tags": [],
+        "icon_url": "",
+        "artifact": artifact,
+        "robot": robot,
+        "policy_name": name,
+        "policy_kind": kind,
+        "policy_format_version": meta["format_version"],
+        "artifact_sha256": meta["sha256"],
+        "artifact_size_bytes": meta["size_bytes"],
+    }
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    write_manifest(manifest_path, manifest)
+    print(f"✅ Generated {manifest_path}")
+    print(f"   Policy: {artifact} ({robot}, {kind}, {meta['size_bytes']} bytes)")
+    print(f"   Next: mpx publish {project_dir}")
+
+
 def cmd_rl_export(args: argparse.Namespace) -> None:
     from mpx_tool.rl import ExportError, default_name, export_policy
 
@@ -112,7 +178,8 @@ def cmd_rl_export(args: argparse.Namespace) -> None:
     except ExportError as e:
         _fail(str(e))
     print(f"✅ Exported {path}  ({path.stat().st_size / 1024:.0f} KB)")
-    print(f"   Next: mpx rl upload {path}")
+    print(f"   Test: mpx rl upload {path}")
+    print(f"   Publish: mpx rl manifest {path} --slug <slug>, then mpx publish .")
 
 
 def cmd_rl_upload(args: argparse.Namespace) -> None:
@@ -262,6 +329,7 @@ def cmd_rl_run(args: argparse.Namespace) -> None:
 
 
 RL_COMMANDS = {
+    "manifest": cmd_rl_manifest,
     "export": cmd_rl_export,
     "upload": cmd_rl_upload,
     "status": cmd_rl_status,

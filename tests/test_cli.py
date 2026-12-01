@@ -21,6 +21,15 @@ class CliResourceTests(unittest.TestCase):
         self.assertIn(DEVELOPER_PORTAL_URL, help_text)
         self.assertIn(SKILL_TESTER_URL, help_text)
 
+    def test_rl_manifest_and_metadata_commands_are_registered(self):
+        parser = build_parser()
+        args = parser.parse_args(["rl", "manifest", "build/walker.mpxp", "--slug", "walker"])
+        self.assertEqual(args.rl_command, "manifest")
+        self.assertEqual(args.slug, "walker")
+        args = parser.parse_args(["rl", "update-manifest", ".", "--version", "1.1.0"])
+        self.assertEqual(args.rl_command, "update-manifest")
+        self.assertEqual(args.version, "1.1.0")
+
 
 if __name__ == "__main__":
     unittest.main()

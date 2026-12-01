@@ -73,7 +73,21 @@ After a reboot the robot starts with its built-in walk. Switch back with
 `mpx rl use custom --ip <robot IP>`. In the app it is under **Skills → RL skills** as **Your
 uploaded policy** (tap **Open** to run it from the phone).
 
-## 4. Script it from Python
+## 4. Publish it (after testing)
+
+Generate the marketplace manifest above the policy, review its metadata, then publish with an
+RL-enabled gateway:
+
+```bash
+mpx rl manifest build/rl_walker_sku2.mpxp --slug my-walker
+mpx publish .
+```
+
+New listings start hidden. Use `mpx visible <your username>~my-walker on` to make one public.
+The policy stays private to you unless you change its visibility. See
+[docs/PUBLISHING.md](../../docs/PUBLISHING.md) for metadata and pricing.
+
+## 5. Script it from Python
 
 `walk_pattern.py` drives the walker through a pattern: stand, forward, turn left, forward,
 sideways, stand. It uses the SDK's `RobotClient`:
@@ -86,12 +100,12 @@ python walk_pattern.py --ip <robot IP>
 Edit `PATTERN` at the top to make your own route. Keep speeds at or below 0.15 m/s and
 1.5 rad/s at first.
 
-## 5. Train your own
+## 6. Train your own
 
 The walker was trained in [mini_pupper_4_rl](https://github.com/mangdangroboticsclub/mini_pupper_4_rl)
 on the robot models of [mini_pupper_4_sim](https://github.com/mangdangroboticsclub/mini_pupper_4_sim).
 To make your own version, fine-tune it there (Linux + NVIDIA GPU) and export it. That gives you a
-folder like `policies/sku2`, and steps 1-3 above are then the same:
+folder like `policies/sku2`, and steps 1-4 above are then the same:
 
 ```bash
 # in mini_pupper_4_rl

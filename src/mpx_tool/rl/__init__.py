@@ -9,16 +9,80 @@ docs/RL_SKILLS.md.
 
 from __future__ import annotations
 
+import hashlib
 import importlib.resources
 import importlib.util
 import json
+import struct
+import zlib
 from pathlib import Path
 
 ROBOTS = ("sku1", "sku2")
+POLICY_HEADER_SIZE = 640
+MAX_POLICY_BYTES = 2 * 1024 * 1024
 
 
 class ExportError(Exception):
     """The policy folder cannot be packed (missing file, unknown robot)."""
+
+
+class PolicyValidationError(ValueError):
+    """An .mpxp file is not a complete, supported policy container."""
+
+
+def inspect_policy(path: str | Path) -> dict[str, object]:
+    """Validate an MPXP v1 envelope and return its marketplace metadata.
+
+    This deliberately uses only the stdlib so manifest generation and publish
+    do not need the RL/numpy extra. The robot remains the authority on network
+    semantics; this checks container integrity and compatibility metadata.
+    """
+    policy_path = Path(path)
+    try:
+        data = policy_path.read_bytes()
+    except OSError as e:
+        raise PolicyValidationError(f"Cannot read policy {policy_path}: {e}") from e
+    if len(data) < POLICY_HEADER_SIZE:
+        raise PolicyValidationError(f"Invalid .mpxp policy {policy_path}: truncated header")
+    if len(data) > MAX_POLICY_BYTES:
+        raise PolicyValidationError(
+            f"Policy too large ({len(data)} bytes) — max is {MAX_POLICY_BYTES} bytes (2 MB)"
+        )
+    if data[:4] != b"MPXP":
+        raise PolicyValidationError(f"Invalid .mpxp policy {policy_path}: missing MPXP magic")
+
+    format_version, declared_size, expected_crc = struct.unpack_from("<III", data, 4)
+    if format_version != 1:
+        raise PolicyValidationError(f"Unsupported .mpxp format version {format_version}; expected 1")
+    if declared_size != len(data):
+        raise PolicyValidationError(
+            f"Invalid .mpxp size: header says {declared_size} bytes, file has {len(data)}"
+        )
+    actual_crc = zlib.crc32(data[16:]) & 0xFFFFFFFF
+    if actual_crc != expected_crc:
+        raise PolicyValidationError("Invalid .mpxp checksum: the file is corrupt or incomplete")
+
+    try:
+        name = data[16:64].split(b"\0", 1)[0].decode("utf-8")
+        robot = data[64:80].split(b"\0", 1)[0].decode("ascii")
+    except UnicodeDecodeError as e:
+        raise PolicyValidationError("Invalid .mpxp policy name or robot metadata") from e
+    if not name:
+        raise PolicyValidationError("Invalid .mpxp policy: empty policy name")
+    if robot not in ROBOTS:
+        raise PolicyValidationError(f"Unsupported .mpxp robot {robot!r}; expected sku1 or sku2")
+
+    flags = struct.unpack_from("<I", data, 124)[0]
+    kind = "getup" if flags & 2 else "climb" if flags & 8 else "walk"
+    return {
+        "name": name,
+        "robot": robot,
+        "kind": kind,
+        "format_version": format_version,
+        "flags": flags,
+        "size_bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
 
 
 def bundled_mount() -> Path:

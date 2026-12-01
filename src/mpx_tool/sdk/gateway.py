@@ -3,7 +3,7 @@
 Portable — Python stdlib only (urllib). Mirrors the upstream
 ``mpx-cli`` gateway client but with a generalized ``publish`` that
 accepts ``skill_type``/``source_language`` so one code path serves
-both the WASM ("move") and AWA ("web") skill families.
+WASM ("move"), RL and AWA ("web") skill families.
 """
 
 from __future__ import annotations
@@ -158,7 +158,7 @@ class GatewayClient:
         price_minor: int | None = None,
         currency: str | None = None,
     ) -> tuple[int, dict[str, Any]]:
-        """POST /v1/publish — one code path for WASM and AWA skills.
+        """POST /v1/publish — one code path for WASM, RL and AWA skills.
 
         Returns ``(status_code, response_body)``; the caller handles
         HTTP 409 (version conflict) and other statuses.

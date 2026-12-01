@@ -22,9 +22,10 @@ This guide takes you from a trained policy to the robot, then through training y
 3. [Safety](#safety)
 4. [Train your own policy](#train-your-own-policy)
 5. [From a checkpoint to the robot](#from-a-checkpoint-to-the-robot)
-6. [Running and measuring](#running-and-measuring)
-7. [What the robot accepts](#what-the-robot-accepts)
-8. [Troubleshooting](#troubleshooting)
+6. [Publish a policy](#publish-a-policy)
+7. [Running and measuring](#running-and-measuring)
+8. [What the robot accepts](#what-the-robot-accepts)
+9. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -171,6 +172,27 @@ mpx rl run --vx 0.05 --seconds 5 --ip <robot IP>     # lifted first
 offsets**, set with the app's calibration. The firmware moves the policy's joint bounds to
 match them and refuses a calibration that would put a target near a potentiometer's track end.
 Calibrate the robot before the first run.
+
+## Publish a policy
+
+Test the exact `.mpxp` on the robot before publishing it. From the intended project root, generate
+its marketplace manifest, review the metadata, and publish:
+
+```bash
+mpx rl manifest build/my_walker.mpxp --slug my-walker --title "My Walker"
+mpx rl update-manifest . --readme "An omni-directional walker for Mini Pupper 4 SKU2."
+mpx publish .
+mpx visibility <username>~my-walker public       # when the listing is ready
+```
+
+`mpx rl manifest` reads the policy name, robot model and kind directly from the MPXP header and
+records the artifact's size and SHA-256. `mpx publish` validates the size, declared length and
+checksum, then recomputes that metadata before upload. The artifact stays inside the project and
+is sent as the normal base64 `artifact` in `POST /v1/publish`, with `skill_type: RL`.
+
+The gateway and app must support RL listings before the store workflow is available. Their
+required changes are specified in [RL publishing: server integration](RL_PUBLISHING_BACKEND.md).
+Prices and visibility work the same way as for other skills; see [Publishing](PUBLISHING.md).
 
 ## Running and measuring
 

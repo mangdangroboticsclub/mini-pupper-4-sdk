@@ -8,7 +8,7 @@ Command surface (design doc §5):
   mpx search | info | versions         # shared marketplace browse
 
   mpx move init|build|upload|run|list|delete   # robot (WASM) skills
-  mpx rl   export|upload|status|use|run|stop|log  # RL skills (policies on the ESP32)
+  mpx rl   manifest|export|upload|status|use|run|stop|log  # RL policies on the ESP32
   mpx web  init|seed|list|delete|readme|session|up|down  # web (AWA) skills
   mpx doctor                           # check toolchains, Docker, the robot
 
@@ -68,6 +68,11 @@ _MOVE = {
     "list": cmd_move_list,
     "ls": cmd_move_list,  # argparse alias — parser stores the literal name typed
     "delete": cmd_move_delete,
+    "update-manifest": cmd_update_manifest,
+}
+
+_RL = {
+    **RL_COMMANDS,
     "update-manifest": cmd_update_manifest,
 }
 
@@ -135,9 +140,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_update_manifest_parser(move_sub)
 
     # ── rl family (walk policies on the robot's ESP32) ───────────
-    p_rl = sub.add_parser("rl", help="RL skill commands: export, upload and run walk policies")
+    p_rl = sub.add_parser("rl", help="RL skill commands: export, publish and run policies")
     rl_sub = p_rl.add_subparsers(dest="rl_command", required=True)
     add_rl_parsers(rl_sub)
+    add_update_manifest_parser(rl_sub)
 
     # ── web family (merchant web / AWA) ──────────────────────────
     p_web = sub.add_parser("web", help="Web (AWA) skill commands")
@@ -168,7 +174,7 @@ def main(argv: list[str] | None = None) -> None:
         elif args.command == "move":
             _handle(parser, args, _MOVE, args.move_command, "move command")
         elif args.command == "rl":
-            _handle(parser, args, RL_COMMANDS, args.rl_command, "rl command")
+            _handle(parser, args, _RL, args.rl_command, "rl command")
         elif args.command == "web":
             _handle(parser, args, _WEB, args.web_command, "web command")
         else:  # pragma: no cover

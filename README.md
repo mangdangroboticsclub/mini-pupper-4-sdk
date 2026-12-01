@@ -138,6 +138,8 @@ mpx rl export mini_pupper_4_rl/mp4_rl/skills/walker/policies/sku2   # → build/
 mpx rl upload build/walker_sku2.mpxp --ip <robot IP>    # saved and self-tested as "custom"
 mpx rl run --vx 0.05 --seconds 10 --ip <robot IP>       # stand 2 s, walk 10 s; Ctrl+C stops at once
 mpx rl log -o run.csv --ip <robot IP>                   # the run, step by step
+mpx rl manifest build/walker_sku2.mpxp --slug my-walker # generate manifest.json
+mpx publish .                                           # requires an RL-enabled gateway
 ```
 
 Use `policies/sku1` for an SKU1 robot. The same walker is in
@@ -189,6 +191,7 @@ mpx rl run --vx 0.05 --seconds 5 --ip <robot IP>
 | `mpx move list` · `mpx move delete <x.wasm>` | manage the robot's skills |
 | **RL skills** | |
 | `mpx rl export <policy dir> [-o x.mpxp]` | pack a trained policy for the robot |
+| `mpx rl manifest <x.mpxp>` | generate its marketplace `manifest.json` |
 | `mpx rl upload <x.mpxp>` | install it on the robot as `custom` |
 | `mpx rl status` · `mpx rl use <name>` | what the robot has loaded · switch policy |
 | `mpx rl run [--vx --vy --wz --seconds --dry]` · `mpx rl stop` | run it (Ctrl+C stops) · stop |
@@ -213,6 +216,7 @@ Every command has `--help`. Robot commands take `--ip` / `--port` (environment: 
 | [docs/MOVE_SKILLS.md](docs/MOVE_SKILLS.md) | writing, building, testing and upgrading Move skills |
 | [docs/RL_SKILLS.md](docs/RL_SKILLS.md) | from training in simulation to the real robot |
 | [docs/PUBLISHING.md](docs/PUBLISHING.md) | manifest metadata, prices, visibility, the store |
+| [docs/RL_PUBLISHING_BACKEND.md](docs/RL_PUBLISHING_BACKEND.md) | gateway, storage and app changes for RL publishing |
 | [docs/001-consolidated-cli-design.md](docs/001-consolidated-cli-design.md) | design of the CLI |
 
 ## Troubleshooting
