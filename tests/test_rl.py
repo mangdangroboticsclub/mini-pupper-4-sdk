@@ -2,6 +2,7 @@
 
 import io
 import json
+import struct
 import tempfile
 import threading
 import unittest
@@ -36,7 +37,9 @@ class FakeRobot(BaseHTTPRequestHandler):
         return {"ok": error is None, **({"error": error} if error else {}), "state": s["phase"], "phase": s["phase"],
                 "active": s["phase"] != "idle", "loaded": True, "name": s["name"], "robot": s["robot"],
                 "this_robot": "sku2", "builtin": s["builtin"], "builtins": s["builtins"],
-                "last_stop": s.get("last_stop", ""), "steps": s.get("steps", 0)}
+                "last_stop": s.get("last_stop", ""), "steps": s.get("steps", 0),
+                "skill": s.get("skill"), "getup_custom": s.get("getup_custom", False),
+                "getup_name": s.get("getup_name", "")}
 
     def do_GET(self):
         if self.path == "/v1/policy":
@@ -55,11 +58,15 @@ class FakeRobot(BaseHTTPRequestHandler):
         if self.path == "/v1/policy/upload":
             if body[:4] != b"MPXP":
                 return self._json(400, self._status("not a .mpxp policy file"))
+            if int.from_bytes(body[124:128], "little") & 2:   # a get-up: the robot's get-up, not "custom"
+                s.update(getup_custom=True, getup_name="my_getup", uploaded=len(body))
+                return self._json(200, self._status())
             s.update(name="walker_sku2", builtin="custom", builtins=["walk", "custom"], uploaded=len(body))
             return self._json(200, self._status())
         req = json.loads(body)
         s.setdefault("actions", []).append(req["action"])
-        if req["action"] == "run":
+        s.setdefault("bodies", []).append(req)
+        if req["action"] in ("run", "getup"):
             s["phase"], s["cmds"] = "running", 0
         elif req["action"] == "cmd":
             s["cmds"] = s.get("cmds", 0) + 1
@@ -119,6 +126,44 @@ class RobotCommandTests(unittest.TestCase):
         self.assertIn("Done: time up", out)
         self.assertIn("150 policy steps", out)
 
+    def test_upload_of_a_getup_becomes_the_getup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "getup.mpxp"
+            head = bytearray(b"MPXP" + bytes(200))
+            struct.pack_into("<I", head, 124, 2 | 32)        # FLAG_GETUP | FLAG_DECODER
+            f.write_bytes(bytes(head))
+            out = self.run_cmd(rl_cmd.cmd_rl_upload, mpxp=str(f))
+        self.assertIn("Now the robot's get-up", out)
+        self.assertEqual(FakeRobot.state["builtin"], "walk")      # the walk slot is untouched
+
+    def test_a_oneshot_skill_runs_once_without_a_command(self):
+        FakeRobot.state["skill"] = {"version": 2, "title": "Jump", "mode": "oneshot", "command": "none",
+                                    "controls": "start_stop", "on_stand": True, "length_s": 1.2, "settle_s": 1.0,
+                                    "max_s": 0, "inputs": ["gyro", "gravity", "phase"]}
+        with self.assertRaises(SystemExit):   # no command for a Start/Stop skill
+            self.run_cmd(rl_cmd.cmd_rl_run, vx=0.05, vy=0.0, wz=0.0, seconds=5, hold=2, policy=None,
+                         force=False, dry=False, no_log=False, yes=True)
+        self.assertNotIn("actions", FakeRobot.state)
+        out = self.run_cmd(rl_cmd.cmd_rl_run, vx=0.0, vy=0.0, wz=0.0, seconds=10, hold=2, policy=None,
+                           force=False, dry=False, no_log=False, yes=True)
+        self.assertIn("its motion once (1.2 s", out)
+        self.assertIn("lift the robot onto a stand", out)
+        self.assertEqual(FakeRobot.state["actions"][0], "run")
+
+    def test_a_forward_only_walk_refuses_turning(self):
+        FakeRobot.state["skill"] = {"version": 2, "title": "Walk", "mode": "continuous", "command": "velocity",
+                                    "controls": "forward", "length_s": 0, "inputs": []}
+        with self.assertRaises(SystemExit):
+            self.run_cmd(rl_cmd.cmd_rl_run, vx=0.05, vy=0.0, wz=0.3, seconds=5, hold=2, policy=None,
+                         force=False, dry=False, no_log=False, yes=True)
+
+    def test_getup_runs_and_builtin_switches_back(self):
+        out = self.run_cmd(rl_cmd.cmd_rl_getup, builtin=False, force=False, yes=True)
+        self.assertEqual(FakeRobot.state["actions"][0], "getup")
+        self.assertIn("Done", out)
+        self.run_cmd(rl_cmd.cmd_rl_getup, builtin=True, force=False, yes=True)
+        self.assertEqual(FakeRobot.state["actions"][-1], "getup_builtin")
+
     def test_run_refuses_a_policy_for_the_other_robot_without_force(self):
         FakeRobot.state["robot"] = "sku1"
         with self.assertRaises(SystemExit):
@@ -158,6 +203,111 @@ class PolicyHelperTests(unittest.TestCase):
 
     def test_bundled_imu_mount(self):
         self.assertEqual(json.loads(bundled_mount().read_text())["mount"], "swap_xy")
+
+    def test_unknown_skill_option_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "policy.npz").write_bytes(b"")
+            with self.assertRaises(ExportError) as cm:
+                export_policy(tmp, Path(tmp) / "x.mpxp", jump_height=3)
+            self.assertIn("jump_height", str(cm.exception))
+
+
+def _tiny_policy(folder: Path, inputs: int = 45, **meta) -> None:
+    """A small omniRL-style walk (45 -> 8 -> 12) with its contract: enough to export, not to walk."""
+    import numpy as np
+
+    rng = np.random.default_rng(0)
+    w0 = rng.normal(0, 0.1, (8, inputs)).astype(np.float32)
+    w1 = rng.normal(0, 0.1, (12, 8)).astype(np.float32)
+    b0, b1 = np.zeros(8, np.float32), np.zeros(12, np.float32)
+    obs = rng.normal(0, 0.5, (4, inputs)).astype(np.float32)
+    h = obs @ w0.T + b0
+    act = (np.where(h > 0, h, np.expm1(np.minimum(h, 0))) @ w1.T + b1).astype(np.float32)
+    m = {"kind": "walk", "omni": False, "history": 0, "robot": "sku2", **meta}
+    np.savez(folder / "policy.npz", n_layers=2, W0=w0, b0=b0, W1=w1, b1=b1, scale=np.full(12, 0.5, np.float32),
+             meta=json.dumps(m), fixture_obs=obs, fixture_act=act)
+    (folder / "sku2_contract.json").write_text(json.dumps(
+        {"signs": [1.0] * 12, "offsets_deg": [0.0] * 12, "stand_dd": [1550] * 12}))
+
+
+def _skill_block(path: Path) -> dict | None:
+    """The SKL1 block of a .mpxp (policy_core.h mpxp_skill_t), or None for a version 1 file."""
+    b = path.read_bytes()
+    if struct.unpack_from("<I", b, 4)[0] != 2:
+        return None
+    k = b[-340:]
+    magic, version, words = struct.unpack_from("<3I", k, 0)
+    mode, command, controls, flags = struct.unpack_from("<4I", k, 140)
+    n = struct.unpack_from("<I", k, 176)[0]
+    ids = [struct.unpack_from("<I", k, 180 + 8 * i)[0] for i in range(n)]
+    return {"magic": magic, "words": words, "title": k[12:44].rstrip(b"\0").decode(), "mode": mode,
+            "command": command, "controls": controls, "stand": flags & 1, "inputs": ids}
+
+
+class CliParseTests(unittest.TestCase):
+    """Through the real `mpx` parser: an rl option must never take over the CLI's own names (args.command)."""
+
+    def test_every_rl_command_parses_with_all_its_options(self):
+        from mpx_tool.cli import build_parser
+
+        parser = build_parser()
+        args = parser.parse_args(["rl", "export", "pol", "--mode", "oneshot", "--length", "1.2", "--command", "none",
+                                  "--controls", "start_stop", "--inputs", "gyro", "--format", "2", "--title", "J"])
+        self.assertEqual((args.command, args.rl_command), ("rl", "export"))
+        self.assertEqual(args.skill_command, "none")
+        for argv in (["rl", "run", "--vx", "0.1", "--ip", "1.2.3.4"], ["rl", "getup", "--builtin"],
+                     ["rl", "status", "--json"], ["rl", "upload", "x.mpxp"]):
+            a = parser.parse_args(argv)
+            self.assertEqual((a.command, a.rl_command), ("rl", argv[1]))
+
+
+class SkillExportTests(unittest.TestCase):
+    """The skill block the exporter writes (version 2), as the firmware's parser expects it."""
+
+    def setUp(self):
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("needs numpy")
+
+    def test_a_walk_gets_its_skill_block(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            _tiny_policy(d)
+            f = export_policy(d, d / "w.mpxp", title="Trot", summary="a forward walk")
+            k = _skill_block(f)
+            self.assertEqual(k["magic"], 0x314C4B53)
+            self.assertEqual(k["words"], 85)
+            self.assertEqual(k["title"], "Trot")
+            self.assertEqual((k["mode"], k["command"], k["controls"]), (0, 1, 1))   # continuous, velocity, forward
+            self.assertEqual(k["inputs"], [1, 2, 3, 6, 7, 8])
+
+    def test_format_1_has_no_skill_block(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            _tiny_policy(d)
+            f1 = export_policy(d, d / "w1.mpxp", format=1)
+            f2 = export_policy(d, d / "w2.mpxp")
+            self.assertIsNone(_skill_block(f1))
+            self.assertEqual(f2.stat().st_size, f1.stat().st_size + 340)
+
+    def test_inputs_must_match_the_network(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            _tiny_policy(d, inputs=47)
+            with self.assertRaises(ExportError) as cm:
+                export_policy(d, d / "w.mpxp")
+            self.assertIn("47 inputs", str(cm.exception))
+            f = export_policy(d, d / "w.mpxp", inputs="gyro,gravity,command,joint_pos,joint_vel,prev_action,clock:1.5")
+            self.assertEqual(_skill_block(f)["inputs"], [1, 2, 3, 6, 7, 8, 5])
+
+    def test_a_new_kind_needs_its_run_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            _tiny_policy(d, kind="wave")
+            with self.assertRaises(ExportError) as cm:
+                export_policy(d, d / "w.mpxp")
+            self.assertIn("--mode", str(cm.exception))
 
 
 if __name__ == "__main__":
