@@ -61,3 +61,6 @@ Thumbs.db
 
 # ── RL policies exported by `mpx rl export` ─────────────────────
 *.mpxp
+
+# ── RL run logs (mpx rl log -o run.csv) ─────────────────────────
+*.csv

@@ -58,7 +58,7 @@ def cmd_doctor(args: argparse.Namespace) -> None:
     _line(docker or None, "Docker (mpx web up)", "running" if docker else "needed only to test Web skills locally")
 
     if args.robot:
-        from mpx_tool.sdk.robot import RobotClient, RobotError
+        from mpx_tool.sdk.robot import RobotClient, RobotError, health_line, health_warnings
 
         client = RobotClient(host=args.ip or DEFAULT_ROBOT_HOST, port=args.port or DEFAULT_ROBOT_PORT)
         print(f"\nRobot {client.host}:{client.port}")
@@ -73,6 +73,12 @@ def cmd_doctor(args: argparse.Namespace) -> None:
             _line(True, "RL runner", f"robot {st.get('this_robot')}, policies: {', '.join(st.get('builtins') or [])}")
         except RobotError as e:
             _line(False, "RL runner", str(e))
+        h = client.health()
+        warns = (h or {}).get("warnings") or []
+        storage_ok = None if not h else ("storage_full" not in warns and "storage_low" not in warns)
+        _line(storage_ok if storage_ok is not None else None, "Storage and RAM", health_line(h))
+        for w in health_warnings(h):
+            print(f"     ⚠️  {w}")
 
     ready = (c_ok or docker) and np_ok
     print("\n" + ("All set." if ready else 'Tip: pip install "mpx[all]" installs everything that needs no Docker.'))
