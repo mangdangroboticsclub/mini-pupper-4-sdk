@@ -38,7 +38,7 @@ This guide takes you from a trained policy to the robot, then through training y
 | The robot | Mini Pupper 4 (SKU1 or SKU2), calibrated, with the current firmware (it has `POST /v1/policy/upload`) |
 
 **Firmware.** Policy upload is in the `firmware-dev` build of the robot firmware
-([minipupper_4_mcu](https://github.com/mangdangroboticsclub/minipupper_4_mcu)). Flash it once.
+([mini_pupper_4_mcu](https://github.com/mangdangroboticsclub/mini_pupper_4_mcu)). Flash it once.
 After that you never rebuild firmware for a new policy. Check with:
 
 ```bash

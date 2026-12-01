@@ -66,7 +66,7 @@ def cmd_doctor(args: argparse.Namespace) -> None:
             client.get_status()
             _line(True, "Reachable", "yes")
         except RobotError as e:
-            _line(False, "Reachable", f"{e}  (same Wi-Fi? or join the robot's MP4-xxxx hotspot: 192.168.2.1)")
+            _line(False, "Reachable", f"{e}  (same Wi-Fi? or join the robot's 'MP4-XXXXXX' hotspot: 192.168.2.1)")
             return
         try:
             st = client.policy_status()

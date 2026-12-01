@@ -34,7 +34,7 @@ and test inputs. The robot uses those test inputs to check its own maths.
 
 The robot needs the current firmware (with policy upload). Put it on the same Wi-Fi as your
 computer, and **read the IP on its screen**: that is `<robot IP>` below. It can change from day
-to day, so check it each time. On its own hotspot `MP4-xxxxxx` you can leave out `--ip`.
+to day, so check it each time. On its own hotspot `MP4-XXXXXX` you can leave out `--ip`.
 
 ```bash
 mpx rl upload build/rl_walker_sku2.mpxp --ip <robot IP>

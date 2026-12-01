@@ -94,7 +94,8 @@ def _no_rl_hint(e: RobotError) -> str:
 
 
 def _describe(st: dict) -> str:
-    name = st.get("name") or "(none loaded)"
+    # After a reboot the robot reads the policy file only when a run starts: not loaded yet is normal.
+    name = st.get("name") or "(loads when the run starts)"
     robot = st.get("robot") or "?"
     return f"{name} (trained for {robot}; this robot: {st.get('this_robot', '?')})"
 

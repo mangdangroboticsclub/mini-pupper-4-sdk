@@ -39,7 +39,7 @@ Open the [Move Skill Tester](https://md-robotics-mp4-skill-tester.static.hf.spac
 
 Put the robot on the floor with some space around it, on the same Wi-Fi as your computer.
 **Read the IP on the robot's screen** and use it as `<robot IP>` below. It can change from
-day to day, so check it each time. On the robot's own hotspot `MP4-xxxxxx` you can leave out
+day to day, so check it each time. On the robot's own hotspot `MP4-XXXXXX` you can leave out
 `--ip`.
 
 ```bash

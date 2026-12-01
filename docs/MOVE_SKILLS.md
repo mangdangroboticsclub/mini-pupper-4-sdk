@@ -93,7 +93,7 @@ mpx move delete dance.wasm --ip <robot IP>
 
 `<robot IP>` is the IP on the robot's screen. It can change from day to day, so read it again
 each time ([Connect to the robot](../README.md#connect-to-the-robot)). On the robot's own hotspot
-(`MP4-xxxxxx`), the default `192.168.2.1` works without `--ip`.
+(`MP4-XXXXXX`), the default `192.168.2.1` works without `--ip`.
 
 ## Test without a robot
 

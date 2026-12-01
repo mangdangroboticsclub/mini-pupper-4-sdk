@@ -105,7 +105,7 @@ mpx rl run --vx 0.05 --seconds 5 --ip 192.168.1.50
 | How you connect | Robot address | `--ip` |
 |---|---|---|
 | Same Wi-Fi as your computer | the IP on the robot's screen | **needed**, every time |
-| The robot's own hotspot `MP4-xxxxxx` | always `192.168.2.1` | not needed (the default) |
+| The robot's own hotspot `MP4-XXXXXX` | always `192.168.2.1` | not needed (the default) |
 
 `--ip` always wins. To skip typing it for a whole terminal session, you can set it once with
 `$env:MPX_HOST = "192.168.1.50"` (PowerShell) or `export MPX_HOST=192.168.1.50`
@@ -235,7 +235,7 @@ More in each guide's troubleshooting section.
 |---|---|
 | [mini_pupper_4_sim](https://github.com/mangdangroboticsclub/mini_pupper_4_sim) | robot models, measured data, servo models, simulation scenes (`mp4_sim`) |
 | [mini_pupper_4_rl](https://github.com/mangdangroboticsclub/mini_pupper_4_rl) | RL policies (walker, get-up): training, evaluation, export |
-| [minipupper_4_mcu](https://github.com/mangdangroboticsclub/minipupper_4_mcu) | the robot firmware (ESP32-S3) |
+| [mini_pupper_4_mcu](https://github.com/mangdangroboticsclub/mini_pupper_4_mcu) | the robot firmware (ESP32-S3) |
 
 Developer portal: <https://skills.mangdang.org/> · Move skill tester:
 <https://md-robotics-mp4-skill-tester.static.hf.space/>
