@@ -32,6 +32,73 @@ def make_policy(path: Path, *, name="walker_sku2", robot="sku2", flags=1) -> byt
     return bytes(blob)
 
 
+def make_skill_policy(path: Path, *, mode=1, title="Hop forward", summary="One hop forward", version=2,
+                      magic=b"SKL1", name="hop_sku1", robot="sku1") -> bytes:
+    """A checksum-valid MPXP container with the format 2 skill block (340 bytes) at its end."""
+    blob = bytearray(640 + 340)
+    struct.pack_into("<4sIII", blob, 0, b"MPXP", version, len(blob), 0)
+    struct.pack_into("<48s16s", blob, 16, name.encode(), robot.encode())
+    struct.pack_into("<I", blob, 80, 1)
+    struct.pack_into("<9I", blob, 84, 45, 12, 0, 0, 0, 0, 0, 0, 0)
+    struct.pack_into("<IIII", blob, 120, 1, 32, 0, 0)
+    skl = 640
+    struct.pack_into("<4sII", blob, skl, magic, 1, 85)
+    struct.pack_into("<32s96s", blob, skl + 12, title.encode(), summary.encode())
+    struct.pack_into("<4I", blob, skl + 140, mode, 0, 2, 1)
+    struct.pack_into("<5f", blob, skl + 156, 1.0, 1.0, 1.0, 0.0, 0.3)
+    struct.pack_into("<I", blob, 12, zlib.crc32(bytes(blob[16:])) & 0xFFFFFFFF)
+    path.write_bytes(blob)
+    return bytes(blob)
+
+
+class SkillFormatTests(unittest.TestCase):
+    """Format 2 (the default of `mpx rl export`) publishes; its skill block gives the kind and the title."""
+
+    def test_a_oneshot_skill_is_kind_oneshot_with_its_title(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "hop.mpxp"
+            make_skill_policy(path)
+            meta = inspect_policy(path)
+        self.assertEqual((meta["format_version"], meta["kind"]), (2, "oneshot"))
+        self.assertEqual(meta["skill"]["title"], "Hop forward")
+        self.assertEqual(meta["skill"]["controls"], "start_stop")
+
+    def test_a_continuous_format_2_walk_is_a_walk(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "walk.mpxp"
+            make_skill_policy(path, mode=0, title="Walk")
+            self.assertEqual(inspect_policy(path)["kind"], "walk")
+
+    def test_format_2_without_its_skill_block_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.mpxp"
+            make_skill_policy(path, magic=b"XXXX")
+            with self.assertRaisesRegex(PolicyValidationError, "skill block"):
+                inspect_policy(path)
+
+    def test_an_unknown_format_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "f3.mpxp"
+            make_skill_policy(path, version=3)
+            with self.assertRaisesRegex(PolicyValidationError, "format version 3"):
+                inspect_policy(path)
+
+    def test_manifest_takes_the_skill_title_and_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "build").mkdir()
+            make_skill_policy(root / "build" / "hop.mpxp")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                cmd_rl_manifest(SimpleNamespace(mpxp=str(root / "build" / "hop.mpxp"), out=str(root / "manifest.json"),
+                                                slug="hop-forward", title=None, version="1.0.0", readme=None,
+                                                force=False))
+            manifest = json.loads((root / "manifest.json").read_text())
+        self.assertEqual(manifest["title"], "Hop forward")
+        self.assertEqual(manifest["readme"], "One hop forward")
+        self.assertEqual((manifest["policy_kind"], manifest["policy_format_version"]), ("oneshot", 2))
+
+
 class PolicyInspectionTests(unittest.TestCase):
     def test_inspects_policy_metadata_and_digest(self):
         with tempfile.TemporaryDirectory() as tmp:

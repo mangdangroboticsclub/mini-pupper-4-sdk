@@ -23,7 +23,7 @@ An RL project has a `manifest.json` like this:
   "robot": "sku2",
   "policy_name": "my_walker",
   "policy_kind": "walk",
-  "policy_format_version": 1,
+  "policy_format_version": 2,
   "artifact_sha256": "<64 lowercase hex characters>",
   "artifact_size_bytes": 393216
 }
@@ -86,15 +86,21 @@ ownership, metadata and semver checks as well as these RL checks:
 1. `skill_type` and `manifest.skill_type` are both `RL`; `source_language` is `mpxp`.
 2. Base64 decoding is strict and produces at least the 640-byte MPXP header and at most 2 MiB.
 3. The first four bytes are `MPXP`.
-4. The little-endian `uint32` at offset 4 (format version) is `1`.
+4. The little-endian `uint32` at offset 4 (format version) is `1` or `2`. Format 2 is what `mpx rl export`
+   makes by default (the firmware's skill contract): format 1 plus a 340-byte skill block at the very end of
+   the file, which starts with the ASCII magic `SKL1`. Reject a format 2 file whose last 340 bytes do not
+   start with `SKL1`, and any other version.
 5. The little-endian `uint32` at offset 8 equals the exact decoded byte length.
 6. The little-endian `uint32` at offset 12 equals `CRC32(decoded_bytes[16:])`, using the standard
    IEEE CRC-32 value represented by Python's `zlib.crc32`.
 7. The policy name is non-empty UTF-8 in the null-padded 48-byte field at offset 16. The robot is
    ASCII `sku1` or `sku2` in the null-padded 16-byte field at offset 64.
 8. Parse flags at offset 124 for catalog metadata: flag `2` means `getup`; otherwise flag `8`
-   means `climb`; otherwise the kind is `walk`. Reject unknown flag combinations if the server
-   does not explicitly support them.
+   means `climb`; otherwise, in a format 2 file whose skill block's `mode` (little-endian `uint32` at
+   offset 140 of the block) is `1`, the kind is `oneshot` (a motion played once: a hop, a jump);
+   otherwise the kind is `walk`. Allowed kinds: `walk`, `getup`, `climb`, `oneshot`. The block also holds
+   the skill's title (32 bytes, offset 12) and summary (96 bytes, offset 44), null-padded UTF-8, which the
+   catalog may show; `mpx rl manifest` uses them as the default listing title and readme.
 9. Derive SHA-256 and byte length from the decoded bytes. If the client supplied digest, size,
    robot, policy name, kind or format version values, require them to match the derived values.
 10. `manifest.artifact` is a relative POSIX-style path with no absolute prefix, `..` component or
@@ -105,8 +111,9 @@ Container integrity is not proof that the network is safe or compatible with eve
 For stronger validation, share the firmware's MPXP parser as a small native service/library and
 check layer dimensions, layer count, observation history, timing, fixture sizes and trailing-block
 bounds. Reject malformed offsets or arithmetic overflow before allocating based on header values.
-Initially, expose only policy kinds the firmware/app can install; current custom-policy upload
-supports walks, while get-ups are built into firmware.
+The firmware installs every kind through `POST /v1/policy/upload`: a walk, a climb or a one-shot becomes
+the robot's `custom` skill (it replaces the previous one); a get-up (`getup`) becomes the robot's get-up
+(it replaces the built-in one until the owner switches back). The app should say which before installing.
 
 ### Errors and compatibility
 
@@ -179,8 +186,9 @@ metadata can carry the remaining values.
 5. Surface firmware refusals unchanged where possible (wrong kind, unsupported timing/network,
    failed self-test or insufficient memory). A marketplace validation pass does not guarantee a
    robot self-test pass.
-6. After upload, the policy is the firmware's `custom` slot. Starting it uses the existing policy
-   action/run APIs and all existing safety controls. A new install replaces that slot.
+6. After upload, the policy is the firmware's `custom` slot (a `getup`: the robot's get-up). Starting it
+   uses the existing policy action/run APIs and all existing safety controls. A new install replaces that
+   slot. The firmware refuses an upload that does not fit its storage with `507` and the free space.
 
 The app must retain the normal first-run safety guidance: lift the robot on a stand, keep it still
 for gyro bias measurement, use clear space, and keep stop available. Publishing is distribution,
