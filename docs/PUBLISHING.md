@@ -30,7 +30,7 @@ one from an exported policy with `mpx rl manifest <policy.mpxp>`.
 
 | Fields | Family |
 |---|---|
-| `slug`, `title`, `version`, `readme`, `skill_type`, `source_language`, `tags`, `icon_url` | all |
+| `slug`, `title`, `version`, `readme`, `skill_type`, `source_language`, `tags`, `icon_url`, `banner_url` | all |
 | `artifact`, `robot`, `policy_name`, `policy_kind`, `policy_format_version`, `artifact_sha256`, `artifact_size_bytes` | RL only |
 | `domain`, `actions`, `capabilities`, `urls`, `timeout`, `memoryLimitMB` | Web only |
 
@@ -39,13 +39,25 @@ the manifest directory. Publish derives the policy and digest fields from the bi
 replacing the `.mpxp` cannot leave stale compatibility metadata in the upload.
 
 - **`tags`:** up to 16 short strings, used as store subcategories.
-- **`icon_url`:** an optional HTTPS image. The Mini Pupper eyes are shown when it is empty or
-  the image does not load.
+- **`icon_url`:** an optional externally hosted HTTPS WebP image, exactly **512 × 512**. The Mini
+  Pupper eyes are shown when it is empty, invalid, incorrectly sized, or does not load.
+- **`banner_url`:** an optional externally hosted HTTPS WebP image, exactly **1600 × 900**, used as
+  the featured card's background. The standard card artwork is shown when it is empty, invalid,
+  incorrectly sized, or unavailable.
+
+The URL path must end in `.webp` (case-insensitive); query strings and fragments are allowed. The
+SDK validates the URL and the PWA checks decoded dimensions. Verifying that the served bytes are
+actually WebP requires the backend validation described in `EXTERNAL_ARTWORK_BACKEND_REQUIREMENTS.md`.
+
+MPX displays these images directly from their hosts and does not copy or cache them. The hosting
+service must allow public HTTPS access and hotlinking; availability and image content remain the
+publisher's responsibility.
 
 ```json
 {
   "tags": ["dance", "gaits"],
-  "icon_url": "https://cdn.example.com/skills/dance.png"
+  "icon_url": "https://cdn.example.com/skills/dance.webp",
+  "banner_url": "https://cdn.example.com/skills/dance-banner.webp"
 }
 ```
 
@@ -56,7 +68,7 @@ mpx update-manifest .        # or: mpx move|rl|web update-manifest .
 ```
 
 It prompts for each field, with the current value as the default. For scripts, pass
-`--slug/--title/--version/--readme/--domain/--tags/--icon-url`, plus `--dry-run` to preview.
+`--slug/--title/--version/--readme/--domain/--tags/--icon-url/--banner-url`, plus `--dry-run` to preview.
 The project's `GUIDE.md` documents its family's fields and ends with a checklist for behaviour
 changes. Keep its prose in sync by hand.
 
@@ -97,8 +109,8 @@ mpx publish . --price 100 --currency JPY    # JPY takes no decimals
 ```
 
 Leaving out `--price` keeps an existing listing's price, and a new listing is free. Leaving out
-`tags` or `icon_url` keeps the existing metadata: use an empty tag array or an empty icon URL to
-clear them.
+`tags`, `icon_url`, or `banner_url` keeps the existing metadata: use an empty tag array or an empty
+image URL to clear them.
 
 ## Visibility
 

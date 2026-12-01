@@ -21,7 +21,7 @@ from pathlib import Path
 
 from mpx_tool.commands.scaffold import prompt
 from mpx_tool.manifest import family_label, parse_semver, read_manifest, write_manifest
-from mpx_tool.storefront import normalise_icon_url, normalise_tags
+from mpx_tool.storefront import normalise_banner_url, normalise_icon_url, normalise_tags
 
 # Editable fields, in prompt order. Web-only fields are skipped for WASM and RL.
 _EDITABLE: tuple[tuple[str, str, bool], ...] = (
@@ -30,7 +30,8 @@ _EDITABLE: tuple[tuple[str, str, bool], ...] = (
     ("version", "Version (X.Y.Z)", True),
     ("readme", "Readme (one-paragraph summary)", True),
     ("tags", "Tags (comma-separated storefront subcategories)", True),
-    ("icon_url", "Icon URL (HTTPS image, blank for default)", True),
+    ("icon_url", "Icon URL (external HTTPS WebP, 512x512; blank for default)", True),
+    ("banner_url", "Banner URL (external HTTPS WebP, 1600x900; blank for default)", True),
     ("domain", "Domain (site this skill drives)", False),
 )
 
@@ -41,6 +42,7 @@ _FLAG_TO_FIELD = {
     "readme": "readme",
     "tags": "tags",
     "icon_url": "icon_url",
+    "banner_url": "banner_url",
     "domain": "domain",
 }
 
@@ -56,7 +58,8 @@ def add_update_manifest_parser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--version", default=None, help="Set version (semver X.Y.Z) without prompting")
     p.add_argument("--readme", default=None, help="Set readme summary without prompting")
     p.add_argument("--tags", default=None, help="Set comma-separated storefront tags without prompting")
-    p.add_argument("--icon-url", default=None, help="Set HTTPS storefront icon URL (blank restores default)")
+    p.add_argument("--icon-url", default=None, help="Set external HTTPS 512x512 WebP icon URL (blank restores default)")
+    p.add_argument("--banner-url", default=None, help="Set external HTTPS 1600x900 WebP banner URL (blank restores default)")
     p.add_argument("--domain", default=None, help="Set domain without prompting (web skills)")
     p.add_argument("--dry-run", action="store_true", help="Show the resulting manifest without writing")
 
@@ -108,8 +111,9 @@ def cmd_update_manifest(args: argparse.Namespace) -> None:
     try:
         if "tags" in provided:
             provided["tags"] = normalise_tags([part.strip() for part in provided["tags"].split(",")])
-        if "icon_url" in provided:
-            provided["icon_url"] = normalise_icon_url(provided["icon_url"]) or ""
+        for field, normalise in (("icon_url", normalise_icon_url), ("banner_url", normalise_banner_url)):
+            if field in provided:
+                provided[field] = normalise(provided[field]) or ""
     except ValueError as e:
         print(f"❌ {e}", file=sys.stderr)
         sys.exit(1)
@@ -132,6 +136,8 @@ def cmd_update_manifest(args: argparse.Namespace) -> None:
                     parsed_value: object = normalise_tags([part.strip() for part in value.split(",")])
                 elif field == "icon_url":
                     parsed_value = normalise_icon_url(value) or ""
+                elif field == "banner_url":
+                    parsed_value = normalise_banner_url(value) or ""
                 else:
                     parsed_value = value
             except ValueError as e:
@@ -155,7 +161,7 @@ def cmd_update_manifest(args: argparse.Namespace) -> None:
         print("\n  No changes.\n")
         return
 
-    for field in ("slug", "title", "version", "readme", "tags", "icon_url", "domain"):
+    for field in ("slug", "title", "version", "readme", "tags", "icon_url", "banner_url", "domain"):
         if field not in updates:
             continue
         value = updates[field]

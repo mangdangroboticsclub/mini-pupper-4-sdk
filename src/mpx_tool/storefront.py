@@ -6,7 +6,9 @@ from urllib.parse import urlsplit
 
 MAX_TAGS = 16
 MAX_TAG_LENGTH = 40
-MAX_ICON_URL_LENGTH = 2048
+MAX_IMAGE_URL_LENGTH = 2048
+# Backward-compatible name for callers of the original icon-only validator.
+MAX_ICON_URL_LENGTH = MAX_IMAGE_URL_LENGTH
 
 
 def normalise_tags(value: object) -> list[str]:
@@ -35,23 +37,44 @@ def normalise_tags(value: object) -> list[str]:
     return tags
 
 
-def normalise_icon_url(value: object) -> str | None:
-    """Return a validated HTTPS icon URL; an omitted/blank value means none."""
+def normalise_image_url(value: object, field: str) -> str | None:
+    """Return a validated externally hosted HTTPS image URL."""
     if value is None or value == "":
         return None
     if not isinstance(value, str):
-        raise ValueError("Manifest 'icon_url' must be an HTTPS URL string.")
+        raise ValueError(f"Manifest '{field}' must be an HTTPS URL string.")
     url = value.strip()
     if not url:
         return None
-    if len(url) > MAX_ICON_URL_LENGTH:
-        raise ValueError(f"Manifest 'icon_url' exceeds {MAX_ICON_URL_LENGTH} characters.")
+    if len(url) > MAX_IMAGE_URL_LENGTH:
+        raise ValueError(f"Manifest '{field}' exceeds {MAX_IMAGE_URL_LENGTH} characters.")
     parsed = urlsplit(url)
-    if parsed.scheme.lower() != "https" or not parsed.netloc:
-        raise ValueError("Manifest 'icon_url' must be an absolute HTTPS URL.")
+    try:
+        hostname = parsed.hostname
+        parsed.port  # Force validation of malformed and out-of-range ports.
+    except ValueError:
+        hostname = None
+    if (
+        parsed.scheme.lower() != "https"
+        or not parsed.netloc
+        or not hostname
+        or any(character.isspace() for character in hostname)
+        or "\\" in hostname
+    ):
+        raise ValueError(f"Manifest '{field}' must be an absolute HTTPS URL.")
     if parsed.username is not None or parsed.password is not None:
-        raise ValueError("Manifest 'icon_url' must not contain credentials.")
+        raise ValueError(f"Manifest '{field}' must not contain credentials.")
+    if not parsed.path.lower().endswith(".webp"):
+        raise ValueError(f"Manifest '{field}' must reference a .webp image.")
     return url
+
+
+def normalise_icon_url(value: object) -> str | None:
+    return normalise_image_url(value, "icon_url")
+
+
+def normalise_banner_url(value: object) -> str | None:
+    return normalise_image_url(value, "banner_url")
 
 
 def normalise_manifest_metadata(manifest: dict) -> dict:
@@ -63,6 +86,7 @@ def normalise_manifest_metadata(manifest: dict) -> dict:
     result = manifest.copy()
     if "tags" in result:
         result["tags"] = normalise_tags(result["tags"])
-    if "icon_url" in result:
-        result["icon_url"] = normalise_icon_url(result["icon_url"]) or ""
+    for field, normalise in (("icon_url", normalise_icon_url), ("banner_url", normalise_banner_url)):
+        if field in result:
+            result[field] = normalise(result[field]) or ""
     return result

@@ -18,6 +18,7 @@ An RL project has a `manifest.json` like this:
   "readme": "An omni-directional walker for Mini Pupper 4 SKU2.",
   "tags": ["gaits"],
   "icon_url": "",
+  "banner_url": "",
   "artifact": "build/my_walker.mpxp",
   "robot": "sku2",
   "policy_name": "my_walker",

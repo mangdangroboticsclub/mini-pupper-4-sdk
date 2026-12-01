@@ -72,7 +72,8 @@ _FIELD_ROWS = (
     ("`version`", "Must be `X.Y.Z`. `mpx publish` offers a bump when the version already exists and rewrites this file."),
     ("`readme`", "One-paragraph summary surfaced in the marketplace listing."),
     ("`tags`", "Array of up to 16 storefront subcategory tags (40 characters each)."),
-    ("`icon_url`", "Optional HTTPS image URL for the storefront icon; blank uses the default icon."),
+    ("`icon_url`", "Optional externally hosted HTTPS WebP URL; image must be exactly 512 x 512. Blank uses the default icon."),
+    ("`banner_url`", "Optional externally hosted HTTPS WebP URL; image must be exactly 1600 x 900. Blank uses the default artwork."),
     ("`skill_type`", "{skill_type} — selects how `mpx publish` validates and ships this skill."),
     ("`source_language`", "{language}"),
 )

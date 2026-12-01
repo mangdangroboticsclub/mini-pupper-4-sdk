@@ -119,6 +119,7 @@ def cmd_move_init(args: argparse.Namespace) -> None:
             "readme": "A WASM skill for the MPX-Dog quadruped robot.",
             "tags": [],
             "icon_url": "",
+            "banner_url": "",
         },
     )
 

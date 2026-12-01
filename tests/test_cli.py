@@ -29,6 +29,8 @@ class CliResourceTests(unittest.TestCase):
         args = parser.parse_args(["rl", "update-manifest", ".", "--version", "1.1.0"])
         self.assertEqual(args.rl_command, "update-manifest")
         self.assertEqual(args.version, "1.1.0")
+        args = parser.parse_args(["update-manifest", ".", "--banner-url", "https://images.example.com/banner.webp"])
+        self.assertEqual(args.banner_url, "https://images.example.com/banner.webp")
 
 
 if __name__ == "__main__":

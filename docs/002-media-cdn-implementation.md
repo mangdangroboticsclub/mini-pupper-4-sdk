@@ -1,7 +1,13 @@
 # Storefront media through Cloud CDN
 
-**Status:** Proposed; not implemented yet.  
+**Status:** External-URL MVP implemented; Cloud CDN design deferred.
 **Applies to:** `mpx-sdk` 0.2.2+, `cloud/mpx-server`, `cloud/mpx-payments`, and `md-mpx-dog/pwa-claw`.
+
+> **Current MVP:** Publishers set optional external HTTPS WebP `icon_url` and `banner_url` values in
+> `manifest.json`. Icons must be exactly 512 × 512 and banners exactly 1600 × 900. MPX displays the
+> images directly without uploading or caching them. Blank, invalid, incorrectly sized, or broken
+> images use the existing storefront artwork. The local-file upload, GCS, and Cloud CDN design below
+> is a possible later phase, not the current behavior.
 
 ## 1. Goal
 
