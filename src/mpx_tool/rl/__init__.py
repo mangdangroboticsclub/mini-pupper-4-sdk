@@ -27,6 +27,14 @@ from pathlib import Path
 ROBOTS = ("sku1", "sku2")
 POLICY_HEADER_SIZE = 640
 MAX_POLICY_BYTES = 2 * 1024 * 1024
+# The .mpxp container versions the firmware runs: 1 (walks, get-ups, climbs) and 2 (1 + the skill block, the
+# default of `mpx rl export`; docs/RL_SKILLS.md "New kinds of skills").
+FORMAT_VERSIONS = (1, 2)
+# Format 2's skill block, the last SKILL_BLOCK_BYTES of the file (firmware docs/RL_SKILL_CONTRACT.md)
+SKILL_BLOCK_BYTES = 340
+SKILL_MAGIC = b"SKL1"
+SKILL_MODES = {0: "continuous", 1: "oneshot", 2: "after_fall"}
+SKILL_CONTROLS = {0: "stick", 1: "forward", 2: "start_stop"}
 
 # export_policy(**skill): the exporter's skill options (export_mpxp.py --mode ...), keyword -> flag
 SKILL_OPTIONS = {
@@ -54,8 +62,38 @@ class PolicyValidationError(ValueError):
     """An .mpxp file is not a complete, supported policy container."""
 
 
+def _skill_block(data: bytes) -> dict[str, object]:
+    """Format 2: the skill block's title, summary, mode, controls and motion length (the last 340 bytes)."""
+    blk = data[-SKILL_BLOCK_BYTES:]
+    if len(data) < POLICY_HEADER_SIZE + SKILL_BLOCK_BYTES or blk[:4] != SKILL_MAGIC:
+        raise PolicyValidationError("Invalid .mpxp format 2 policy: its skill block is missing")
+    mode, _command, controls = struct.unpack_from("<3I", blk, 140)
+    length_s = struct.unpack_from("<f", blk, 156)[0]
+    if mode not in SKILL_MODES or controls not in SKILL_CONTROLS:
+        raise PolicyValidationError(f"Invalid .mpxp skill block: mode {mode}, controls {controls}")
+    try:
+        title = blk[12:44].split(b"\0", 1)[0].decode("utf-8")
+        summary = blk[44:140].split(b"\0", 1)[0].decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise PolicyValidationError("Invalid .mpxp skill block title or summary") from e
+    return {"title": title, "summary": summary, "mode": SKILL_MODES[mode], "controls": SKILL_CONTROLS[controls],
+            "length_s": round(float(length_s), 3)}
+
+
+def policy_kind(flags: int, skill: dict[str, object] | None) -> str:
+    """The marketplace kind: getup (GETUP flag), climb (CLIMB flag), oneshot (a format 2 one-shot motion: a hop,
+    a jump), else walk. The gateway derives the same from the bytes."""
+    if flags & 2:
+        return "getup"
+    if flags & 8:
+        return "climb"
+    if skill and skill.get("mode") == "oneshot":
+        return "oneshot"
+    return "walk"
+
+
 def inspect_policy(path: str | Path) -> dict[str, object]:
-    """Validate an MPXP v1 envelope and return its marketplace metadata.
+    """Validate an MPXP envelope (format 1 or 2) and return its marketplace metadata.
 
     This deliberately uses only the stdlib so manifest generation and publish
     do not need the RL/numpy extra. The robot remains the authority on network
@@ -76,8 +114,10 @@ def inspect_policy(path: str | Path) -> dict[str, object]:
         raise PolicyValidationError(f"Invalid .mpxp policy {policy_path}: missing MPXP magic")
 
     format_version, declared_size, expected_crc = struct.unpack_from("<III", data, 4)
-    if format_version != 1:
-        raise PolicyValidationError(f"Unsupported .mpxp format version {format_version}; expected 1")
+    if format_version not in FORMAT_VERSIONS:
+        raise PolicyValidationError(
+            f"Unsupported .mpxp format version {format_version}; expected one of {', '.join(map(str, FORMAT_VERSIONS))}"
+        )
     if declared_size != len(data):
         raise PolicyValidationError(
             f"Invalid .mpxp size: header says {declared_size} bytes, file has {len(data)}"
@@ -97,13 +137,14 @@ def inspect_policy(path: str | Path) -> dict[str, object]:
         raise PolicyValidationError(f"Unsupported .mpxp robot {robot!r}; expected sku1 or sku2")
 
     flags = struct.unpack_from("<I", data, 124)[0]
-    kind = "getup" if flags & 2 else "climb" if flags & 8 else "walk"
+    skill = _skill_block(data) if format_version == 2 else None
     return {
         "name": name,
         "robot": robot,
-        "kind": kind,
+        "kind": policy_kind(flags, skill),
         "format_version": format_version,
         "flags": flags,
+        "skill": skill,
         "size_bytes": len(data),
         "sha256": hashlib.sha256(data).hexdigest(),
     }

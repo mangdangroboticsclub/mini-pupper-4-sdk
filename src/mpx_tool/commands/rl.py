@@ -29,7 +29,7 @@ import time
 from pathlib import Path
 
 from mpx_tool.config import DEFAULT_ROBOT_HOST, DEFAULT_ROBOT_PORT
-from mpx_tool.sdk.robot import RobotClient, RobotError
+from mpx_tool.sdk.robot import STORAGE_RESERVE_BYTES, RobotClient, RobotError, health_line, health_warnings
 
 KEEPALIVE_S = 0.25
 
@@ -212,13 +212,16 @@ def cmd_rl_manifest(args: argparse.Namespace) -> None:
     version = require_semver(args.version)
     kind = str(meta["kind"])
     robot = str(meta["robot"])
+    skill = meta.get("skill") or {}
     manifest = {
         "slug": slug,
-        "title": args.title or f"{name} — Mini Pupper 4 RL skill",
+        # a skill's own title ("Hop forward"); the generic ones ("Walk") say less than the policy's name
+        "title": args.title or (str(skill["title"]) if skill.get("title") and str(skill["title"]).lower()
+                                not in ("walk", "get up", "getup") else f"{name} — Mini Pupper 4 RL skill"),
         "skill_type": "RL",
         "source_language": "mpxp",
         "version": version,
-        "readme": args.readme or f"An RL {kind} policy for Mini Pupper 4 {robot.upper()}.",
+        "readme": args.readme or skill.get("summary") or f"An RL {kind} policy for Mini Pupper 4 {robot.upper()}.",
         "tags": [],
         "icon_url": "",
         "artifact": artifact,
@@ -261,7 +264,14 @@ def cmd_rl_upload(args: argparse.Namespace) -> None:
         _fail(f"File not found: {path}")
     client = _client(args)
     getup = _is_getup_file(path)
-    print(f"📤 Uploading {path.name} ({path.stat().st_size / 1024:.0f} KB) to {client.host}:{client.port} …")
+    size = path.stat().st_size
+    # Room on the robot first: a clear answer now rather than a refusal after the transfer
+    free = client.storage_free()
+    if free is not None and free < size + STORAGE_RESERVE_BYTES:
+        _fail(f"Not enough room on the robot: {path.name} needs {(size + STORAGE_RESERVE_BYTES) / 1024:.0f} KB, "
+              f"{free / 1024:.0f} KB free.\n   Delete skills, GIFs or Lua scripts in the app (or mpx move delete "
+              "<skill>), then upload again.")
+    print(f"📤 Uploading {path.name} ({size / 1024:.0f} KB) to {client.host}:{client.port} …")
     print("   The robot saves it and self-tests the network (a few seconds).")
     try:
         st = client.upload_policy(str(path))
@@ -285,8 +295,9 @@ def cmd_rl_upload(args: argparse.Namespace) -> None:
 
 
 def cmd_rl_status(args: argparse.Namespace) -> None:
+    client = _client(args)
     try:
-        st = _client(args).policy_status()
+        st = client.policy_status()
     except RobotError as e:
         _fail(_no_rl_hint(e))
     if args.json:
@@ -313,6 +324,12 @@ def cmd_rl_status(args: argparse.Namespace) -> None:
               f"{', uploaded' if st.get('getup_custom') else ''}")
         if st.get("getup_error"):
             print(f"            {st['getup_error']}")
+    h = st.get("health") if isinstance(st.get("health"), dict) and st["health"] else client.health()
+    print(f"Robot:      {health_line(h)}")
+    if st.get("log_error"):
+        print(f"⚠️  {st['log_error']}")
+    for w in health_warnings(h):
+        print(f"⚠️  {w}")
 
 
 def cmd_rl_use(args: argparse.Namespace) -> None:
@@ -334,12 +351,27 @@ def cmd_rl_stop(args: argparse.Namespace) -> None:
 
 
 def cmd_rl_log(args: argparse.Namespace) -> None:
+    client = _client(args)
     try:
-        text = _client(args).policy_log()
+        text = client.policy_log()
     except RobotError as e:
         _fail(_no_rl_hint(e))
     Path(args.out).write_text(text, encoding="utf-8")
-    print(f"✅ Saved {args.out} ({max(0, len(text.splitlines()) - 1)} steps)")
+    rows = max(0, len(text.splitlines()) - 1)
+    print(f"✅ Saved {args.out} ({rows} steps)")
+    # A log the robot could not keep whole (its storage full), or fewer rows than the run logged
+    try:
+        st = client.policy_status()
+    except RobotError:
+        return
+    if st.get("log_error"):
+        print(f"⚠️  The robot says: {st['log_error']} — after a reboot this log is gone.")
+    logged = st.get("log_steps")
+    if isinstance(logged, (int, float)) and logged > 0 and rows < logged:
+        print(f"⚠️  The file has {rows} of the {int(logged)} steps the run logged: it may be cut short.")
+    if st.get("log_dropped"):
+        print(f"ℹ️  The log holds the run's first {rows} steps; its last {int(st['log_dropped'])} were not logged "
+              "(the robot's log was full).")
 
 
 def _countdown(args: argparse.Namespace) -> None:

@@ -17,6 +17,40 @@ class RobotError(Exception):
     """Raised when the robot returns a non-OK response."""
 
 
+# The robot keeps this much storage free for its file system (firmware fs::RESERVE_BYTES): a file must fit beside it.
+STORAGE_RESERVE_BYTES = 32 * 1024
+
+
+def health_warnings(h: dict[str, Any] | None) -> list[str]:
+    """The robot's health warnings (GET /v1/system/health), as sentences for a person."""
+    if not h:
+        return []
+    kb = lambda key: int(h.get(key) or 0) // 1024  # noqa: E731
+    out = []
+    warns = h.get("warnings") or []
+    if "storage_full" in warns:
+        out.append(f"Storage FULL on the robot ({kb('storage_free')} KB free): uploads and saves are refused. "
+                   "Delete skills, GIFs or Lua scripts in the app (or mpx move delete <skill>).")
+    elif "storage_low" in warns:
+        out.append(f"Storage almost full on the robot: {kb('storage_free')} KB free of {kb('storage_total')} KB.")
+    if "ram_low" in warns:
+        out.append(f"Robot RAM low: {kb('ram_free')} KB free (lowest {kb('ram_min_free')} KB since boot). "
+                   "Restart the robot if it misbehaves.")
+    return out
+
+
+def health_line(h: dict[str, Any] | None) -> str:
+    """One line: storage used and free, RAM free (what is known)."""
+    if not h or not h.get("storage_total"):
+        return "unknown (this firmware does not report it)"
+    total, used = int(h["storage_total"]), int(h.get("storage_used") or 0)
+    line = (f"storage {used / 1048576:.1f} of {total / 1048576:.1f} MB used ({h.get('storage_used_pct', 0)}%), "
+            f"{int(h.get('storage_free') or 0) // 1024} KB free")
+    if h.get("ram_free"):
+        line += f"; RAM {int(h['ram_free']) // 1024} KB free (lowest {int(h.get('ram_min_free') or 0) // 1024} KB)"
+    return line
+
+
 def _http_error_text(e: HTTPError) -> str:
     """The robot's own reason for an HTTP error, when its body carries one."""
     try:
@@ -127,6 +161,35 @@ class RobotClient:
 
     def fs_info(self) -> dict[str, Any]:
         return self._request("GET", "/v1/fs/info")
+
+    def health(self) -> dict[str, Any] | None:
+        """Storage, RAM and the warnings (GET /v1/system/health). Firmware without that route: the storage from
+        /v1/fs/info. None when neither answers."""
+        try:
+            h = self._request("GET", "/v1/system/health", timeout=5)
+            if isinstance(h, dict) and "storage_total" in h:
+                return h
+        except RobotError:
+            pass
+        try:
+            fi = self.fs_info()
+        except RobotError:
+            return None
+        total, used = int(fi.get("total") or 0), int(fi.get("used") or 0)
+        if total <= 0:
+            return None
+        free = max(0, total - used)
+        warn = fi.get("warning")
+        if warn is None and "warning" not in fi:   # an older firmware: the same limits as the robot's
+            warn = ("storage_full" if free < 256 * 1024 else
+                    "storage_low" if free < 1024 * 1024 or used * 100 >= 90 * total else None)
+        return {"valid": True, "storage_total": total, "storage_used": used, "storage_free": free,
+                "storage_used_pct": round(used * 100 / total), "warnings": [warn] if warn else []}
+
+    def storage_free(self) -> int | None:
+        """Free bytes on the robot's storage, None when unknown."""
+        h = self.health()
+        return int(h["storage_free"]) if h and "storage_free" in h else None
 
     def delete_file(self, path: str) -> dict[str, Any]:
         """Delete a file from the robot's LittleFS."""

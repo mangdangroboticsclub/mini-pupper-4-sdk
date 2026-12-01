@@ -39,11 +39,19 @@ class FakeRobot(BaseHTTPRequestHandler):
                 "this_robot": "sku2", "builtin": s["builtin"], "builtins": s["builtins"],
                 "last_stop": s.get("last_stop", ""), "steps": s.get("steps", 0),
                 "skill": s.get("skill"), "getup_custom": s.get("getup_custom", False),
-                "getup_name": s.get("getup_name", "")}
+                "getup_name": s.get("getup_name", ""), "log_steps": s.get("log_steps", 2),
+                "log_dropped": s.get("log_dropped", 0), "log_error": s.get("log_error", ""),
+                **({"health": s["health"]} if "health" in s else {})}
 
     def do_GET(self):
         if self.path == "/v1/policy":
             return self._json(200, self._status())
+        if self.path == "/v1/robot/status":
+            return self._json(200, {"mode": "stand", "warnings": (FakeRobot.state.get("health") or {}).get("warnings", [])})
+        if self.path == "/v1/system/health" and FakeRobot.state.get("health"):
+            return self._json(200, FakeRobot.state["health"])
+        if self.path == "/v1/fs/info" and FakeRobot.state.get("fs_info"):
+            return self._json(200, FakeRobot.state["fs_info"])
         if self.path == "/v1/policy/log":
             body = b"t,step\n0,1\n0.02,2\n"
             self.send_response(200)
@@ -56,6 +64,8 @@ class FakeRobot(BaseHTTPRequestHandler):
         s = FakeRobot.state
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         if self.path == "/v1/policy/upload":
+            if s.get("refuse_507"):
+                return self._json(507, self._status("storage full: the policy needs 300 KB, 100 KB free"))
             if body[:4] != b"MPXP":
                 return self._json(400, self._status("not a .mpxp policy file"))
             if int.from_bytes(body[124:128], "little") & 2:   # a get-up: the robot's get-up, not "custom"
@@ -181,6 +191,82 @@ class RobotCommandTests(unittest.TestCase):
             out = self.run_cmd(rl_cmd.cmd_rl_log, out=str(Path(tmp) / "run.csv"))
             self.assertIn("2 steps", out)
             self.assertTrue((Path(tmp) / "run.csv").read_text().startswith("t,step"))
+
+
+class RobotHealthTests(RobotCommandTests):
+    """Storage and RAM: the warnings, and an upload that cannot fit refused before the transfer."""
+
+    FULL = {"valid": True, "storage_total": 7274496, "storage_used": 7100000, "storage_free": 174496,
+            "storage_used_pct": 98, "ram_free": 15000, "ram_min_free": 9000, "psram_free": 5000000,
+            "psram_min_free": 4000000, "warnings": ["storage_full", "ram_low"]}
+
+    def mpxp(self, tmp, size):
+        f = Path(tmp) / "walker.mpxp"
+        f.write_bytes(b"MPXP" + bytes(size - 4))
+        return f
+
+    def test_upload_that_cannot_fit_is_refused_before_sending(self):
+        FakeRobot.state["health"] = self.FULL
+        with tempfile.TemporaryDirectory() as tmp:
+            out = io.StringIO()
+            with redirect_stdout(out), self.assertRaises(SystemExit):
+                rl_cmd.cmd_rl_upload(self.args(mpxp=str(self.mpxp(tmp, 400_000))))
+        self.assertIn("Not enough room on the robot", out.getvalue())
+        self.assertIn("170 KB free", out.getvalue())
+        self.assertNotIn("uploaded", FakeRobot.state)
+
+    def test_upload_that_fits_goes_through(self):
+        FakeRobot.state["health"] = {**self.FULL, "storage_free": 2_000_000, "warnings": []}
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.run_cmd(rl_cmd.cmd_rl_upload, mpxp=str(self.mpxp(tmp, 400_000)))
+        self.assertIn("Loaded as 'custom'", out)
+
+    def test_the_robots_storage_full_refusal_is_shown(self):
+        FakeRobot.state["refuse_507"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            out = io.StringIO()
+            with redirect_stdout(out), self.assertRaises(SystemExit):
+                rl_cmd.cmd_rl_upload(self.args(mpxp=str(self.mpxp(tmp, 300))))
+        self.assertIn("storage full: the policy needs 300 KB, 100 KB free (HTTP 507)", out.getvalue())
+
+    def test_older_firmware_falls_back_to_fs_info(self):
+        FakeRobot.state["fs_info"] = {"total": 7274496, "used": 7200000}   # no /v1/system/health, no "warning"
+        h = RobotClient("127.0.0.1", self.port).health()
+        self.assertEqual(h["storage_free"], 74496)
+        self.assertEqual(h["warnings"], ["storage_full"])
+
+    def test_no_health_route_and_no_fs_info_means_unknown(self):
+        self.assertIsNone(RobotClient("127.0.0.1", self.port).health())
+
+    def test_status_shows_health_and_warnings(self):
+        FakeRobot.state.update(health=self.FULL, log_error="storage full: the run log was not saved to flash")
+        out = self.run_cmd(rl_cmd.cmd_rl_status, json=False)
+        self.assertIn("Robot:      storage 6.8 of 6.9 MB used (98%), 170 KB free; RAM 14 KB free (lowest 8 KB)", out)
+        self.assertIn("Storage FULL on the robot (170 KB free)", out)
+        self.assertIn("Robot RAM low: 14 KB free (lowest 8 KB since boot)", out)
+        self.assertIn("the run log was not saved to flash", out)
+
+    def test_status_without_warnings_is_quiet(self):
+        FakeRobot.state["health"] = {**self.FULL, "storage_free": 2_000_000, "ram_free": 80_000,
+                                     "ram_min_free": 60_000, "warnings": []}
+        out = self.run_cmd(rl_cmd.cmd_rl_status, json=False)
+        self.assertNotIn("⚠️", out)
+
+    def test_log_warns_when_cut_short_or_not_kept(self):
+        FakeRobot.state.update(log_steps=500, log_error="storage full: the run log was not saved to flash")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self.run_cmd(rl_cmd.cmd_rl_log, out=str(Path(tmp) / "run.csv"))
+        self.assertIn("2 of the 500 steps", out)
+        self.assertIn("after a reboot this log is gone", out)
+
+    def test_doctor_reports_storage_and_ram(self):
+        from mpx_tool.commands import doctor
+        FakeRobot.state["health"] = self.FULL
+        out = io.StringIO()
+        with redirect_stdout(out):
+            doctor.cmd_doctor(SimpleNamespace(robot=True, ip="127.0.0.1", port=self.port))
+        self.assertIn("Storage and RAM", out.getvalue())
+        self.assertIn("Storage FULL on the robot", out.getvalue())
 
 
 class PolicyHelperTests(unittest.TestCase):
