@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mpx"
-version = "0.3.1"
+version = "0.3.2"
 description = "MPX developer CLI — scaffold, build, test and publish robot (WASM), web (AWA) and RL skills for Mini Pupper 4"
 readme = "README.md"
 requires-python = ">=3.10"
