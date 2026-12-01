@@ -1,10 +1,17 @@
-"""RL skills: walk policies trained in simulation, run by the robot's ESP32.
+"""RL skills: policies trained in simulation, run by the robot's ESP32.
 
 A policy folder (``policy.npz`` + its ``<robot>_contract.json``, as
 mini_pupper_4_rl's ``python -m mp4_rl.common.export`` writes it) is packed
 into one ``.mpxp`` file (:func:`export_policy`), uploaded to the robot
 (``POST /v1/policy/upload``) and run there (``/v1/policy``). See
 docs/RL_SKILLS.md.
+
+Any skill, not only walks: the file says which inputs the network reads and
+how the robot runs it (a walk, a one-shot motion such as a jump, a get-up),
+so a new skill needs no firmware change (the firmware's
+docs/RL_SKILL_CONTRACT.md). The policy's meta says it (``kind``, and for a
+new kind ``skill``: ``mode``, ``length_s``, ...), or :data:`SKILL_OPTIONS`
+passed to :func:`export_policy`.
 """
 
 from __future__ import annotations
@@ -20,6 +27,23 @@ from pathlib import Path
 ROBOTS = ("sku1", "sku2")
 POLICY_HEADER_SIZE = 640
 MAX_POLICY_BYTES = 2 * 1024 * 1024
+
+# export_policy(**skill): the exporter's skill options (export_mpxp.py --mode ...), keyword -> flag
+SKILL_OPTIONS = {
+    "mode": "--mode",               # continuous | oneshot | after_fall
+    "title": "--title",
+    "summary": "--summary",
+    "length": "--length",           # a one-shot's motion, s
+    "settle": "--settle",
+    "hold_in": "--hold-in",
+    "tilt_grace": "--tilt-grace",
+    "tilt_limit": "--tilt-limit",
+    "max_seconds": "--max-seconds",
+    "command": "--command",         # a one-shot's: none | velocity
+    "controls": "--controls",       # stick | forward | start_stop
+    "inputs": "--inputs",           # "gyro,gravity,phase,joint_pos,joint_vel,prev_action"
+    "format": "--format",           # 2 (default) | 1 for firmware from before the skill contract
+}
 
 
 class ExportError(Exception):
@@ -135,8 +159,17 @@ def export_policy(
     name: str | None = None,
     contract: str | Path | None = None,
     mount: str | Path | None = None,
+    on_stand: bool | None = None,
+    **skill,
 ) -> Path:
-    """Pack a policy folder into a .mpxp file the robot runs. Returns the file."""
+    """Pack a policy folder into a .mpxp file the robot runs. Returns the file.
+
+    ``skill``: what the policy's meta does not say (see :data:`SKILL_OPTIONS`), e.g. ``mode="oneshot",
+    length=1.2, title="Jump"`` for a kind of skill the exporter does not know. ``on_stand``: the app asks to lift
+    the robot onto a stand first (default: one-shots)."""
+    unknown = sorted(set(skill) - set(SKILL_OPTIONS))
+    if unknown:
+        raise ExportError(f"unknown skill option(s): {', '.join(unknown)} (one of {', '.join(SKILL_OPTIONS)})")
     pdir = Path(policy_dir)
     if not (pdir / "policy.npz").is_file():
         raise ExportError(f"{pdir} has no policy.npz: give the exported policy folder (…/policies/sku2)")
@@ -158,6 +191,11 @@ def export_policy(
         "--out", str(out_path),
     ]
     argv += ["--name", name or default_name(pdir)]
+    for key, value in skill.items():
+        if value is not None:
+            argv += [SKILL_OPTIONS[key], str(value)]
+    if on_stand is not None:
+        argv.append("--on-stand" if on_stand else "--no-stand")
     try:
         export_mpxp.main(argv)
     except SystemExit as e:  # the exporter reports refusals with SystemExit("reason")
