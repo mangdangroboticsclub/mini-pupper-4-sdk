@@ -39,19 +39,46 @@ the manifest directory. Publish derives the policy and digest fields from the bi
 replacing the `.mpxp` cannot leave stale compatibility metadata in the upload.
 
 - **`tags`:** up to 16 short strings, used as store subcategories.
-- **`icon_url`:** an optional externally hosted HTTPS WebP image, exactly **512 × 512**. The Mini
-  Pupper eyes are shown when it is empty, invalid, incorrectly sized, or does not load.
-- **`banner_url`:** an optional externally hosted HTTPS WebP image, exactly **1600 × 900**, used as
-  the featured card's background. The standard card artwork is shown when it is empty, invalid,
-  incorrectly sized, or unavailable.
 
-The URL path must end in `.webp` (case-insensitive); query strings and fragments are allowed. The
-SDK validates the URL and the PWA checks decoded dimensions. Verifying that the served bytes are
-actually WebP requires the backend validation described in `EXTERNAL_ARTWORK_BACKEND_REQUIREMENTS.md`.
+### Storefront artwork
 
-MPX displays these images directly from their hosts and does not copy or cache them. The hosting
-service must allow public HTTPS access and hotlinking; availability and image content remain the
-publisher's responsibility.
+Put optional artwork beside the manifest using these conventional paths:
+
+```text
+my-skill/
+├── manifest.json
+└── media/
+    ├── icon.png          # any supported format and extension
+    └── banner.jpg
+```
+
+`mpx publish` accepts any image Pillow can decode and converts it to static WebP before sending it
+to the gateway. The source may be at most **2 MiB** for an icon or **5 MiB** for a banner. Animated
+images use their first frame. Images keep their dimensions: the SDK never silently resizes or crops
+them, but warns when an icon is below **512 × 512**, a banner is below **1600 × 900**, an icon is not
+square, or a banner is not 16:9. After warnings, publish asks `Proceed? (Y/n)`. Press Enter or `y`
+to continue, or `n` to cancel and replace the images. Noninteractive input EOF aborts safely.
+
+Local artwork replaces the corresponding external URL. If a file is absent, existing artwork is
+preserved. Remove artwork explicitly with:
+
+```bash
+mpx publish . --clear-icon
+mpx publish . --clear-banner
+```
+
+The gateway returns content-addressed `https://media.mangdang.org/...` URLs after a successful
+publish. The gateway hashes validated WebP bytes; unchanged images reuse the existing object rather
+than creating a duplicate. Temporary WebP data and generated URLs are not written to `manifest.json`.
+
+> Managed local uploads require gateway support from `002-media-cdn-implementation.md`. Until that
+> is deployed, existing external HTTPS artwork remains available.
+
+For compatibility, `icon_url` and `banner_url` may instead contain externally hosted HTTPS WebP
+images. External icons must be exactly **512 × 512** and external banners exactly **1600 × 900**.
+The URL path must end in `.webp` (case-insensitive); query strings and fragments are allowed. Blank
+values restore the default artwork. External images are not copied or cached by MPX, so their host
+must allow public HTTPS access and hotlinking.
 
 ```json
 {
@@ -109,8 +136,8 @@ mpx publish . --price 100 --currency JPY    # JPY takes no decimals
 ```
 
 Leaving out `--price` keeps an existing listing's price, and a new listing is free. Leaving out
-`tags`, `icon_url`, or `banner_url` keeps the existing metadata: use an empty tag array or an empty
-image URL to clear them.
+`tags`, local media, `icon_url`, or `banner_url` keeps the existing metadata. Use an empty tag array,
+`--clear-icon` / `--clear-banner`, or an empty external image URL to clear the corresponding value.
 
 ## Visibility
 

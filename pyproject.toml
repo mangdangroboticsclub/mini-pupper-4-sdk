@@ -10,6 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
 keywords = ["mpx", "wasm", "awa", "robot", "cli", "reinforcement-learning", "mini-pupper"]
+dependencies = ["Pillow>=10.4"]
 
 [project.optional-dependencies]
 # Build Move skills without Docker: zig compiles C to WebAssembly, wasmtime

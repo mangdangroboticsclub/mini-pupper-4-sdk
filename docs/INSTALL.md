@@ -65,7 +65,7 @@ All set.
 
 | Extra | Packages | Gives you |
 |---|---|---|
-| *(none)* | nothing: the CLI is plain Python | the store, robot upload/run, and builds through Docker |
+| *(none)* | `Pillow` | the store, WebP artwork conversion, robot upload/run, and builds through Docker |
 | `local` | `ziglang`, `wasmtime` | `mpx move build` for C and WAT **without Docker** |
 | `rl` | `numpy` | `mpx rl export` |
 | `all` | all of the above | recommended |

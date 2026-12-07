@@ -72,8 +72,9 @@ mpx --version
 mpx doctor
 ```
 
-| Extra | Installs | For |
+| Install | Packages | For |
 |---|---|---|
+| base install | `Pillow` | publishing local artwork as WebP |
 | `mpx[local]` | `ziglang`, `wasmtime` | building Move skills without Docker |
 | `mpx[rl]` | `numpy` | `mpx rl export` |
 | `mpx[all]` | both | recommended |

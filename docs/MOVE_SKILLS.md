@@ -27,6 +27,7 @@ dance/
   src/dance.c          your skill: on_start() is called when it runs
   include/mpx_host.h   every host function (C); mpx_env.ts (TS), host_functions.md (WAT)
   manifest.json        store metadata (docs/PUBLISHING.md)
+  media/README.md      optional icon/banner artwork instructions
   GUIDE.md             this project's guide
   Makefile             build / upload / run / publish shortcuts
 ```

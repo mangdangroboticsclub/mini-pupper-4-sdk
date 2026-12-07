@@ -157,6 +157,8 @@ class GatewayClient:
         source_language: str,
         price_minor: int | None = None,
         currency: str | None = None,
+        media: dict[str, dict[str, str]] | None = None,
+        clear_media: dict[str, bool] | None = None,
     ) -> tuple[int, dict[str, Any]]:
         """POST /v1/publish — one code path for WASM, RL and AWA skills.
 
@@ -175,6 +177,10 @@ class GatewayClient:
         if price_minor is not None:
             body["price_minor"] = price_minor
             body["currency"] = currency
+        if media:
+            body["media"] = media
+        if clear_media:
+            body["clear_media"] = clear_media
         return self._request_with_status("POST", "/v1/publish", data=body, token=token)
 
     def set_visibility(

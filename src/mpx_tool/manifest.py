@@ -72,8 +72,8 @@ _FIELD_ROWS = (
     ("`version`", "Must be `X.Y.Z`. `mpx publish` offers a bump when the version already exists and rewrites this file."),
     ("`readme`", "One-paragraph summary surfaced in the marketplace listing."),
     ("`tags`", "Array of up to 16 storefront subcategory tags (40 characters each)."),
-    ("`icon_url`", "Optional externally hosted HTTPS WebP URL; image must be exactly 512 x 512. Blank uses the default icon."),
-    ("`banner_url`", "Optional externally hosted HTTPS WebP URL; image must be exactly 1600 x 900. Blank uses the default artwork."),
+    ("`media/icon.*`", "Optional square artwork, recommended at least 512 x 512; converted to WebP during publish."),
+    ("`media/banner.*`", "Optional 16:9 artwork, recommended at least 1600 x 900; converted to WebP during publish."),
     ("`skill_type`", "{skill_type} — selects how `mpx publish` validates and ships this skill."),
     ("`source_language`", "{language}"),
 )
@@ -108,6 +108,14 @@ there is what users and agents see. Keep this file and the manifest in sync.
 | Field | Effect |
 | --- | --- |
 {rows}
+
+Place local images beside the manifest in `media/`. Any image Pillow can read
+is accepted, including animated formats (only the first frame is published).
+Images are not resized or cropped; low resolutions and other aspect ratios
+produce warnings, followed by a `Proceed? (Y/n)` prompt; cancel to replace
+the images. External HTTPS WebP `icon_url` and `banner_url` values remain
+supported for existing projects. Omitting local media preserves current
+artwork; `mpx publish --clear-icon` and `--clear-banner` remove it explicitly.
 
 ### Checklist when you change the skill
 

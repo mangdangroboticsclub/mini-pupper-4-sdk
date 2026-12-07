@@ -30,6 +30,7 @@ from mpx_tool.commands.scaffold import (
     write_manifest_file,
 )
 from mpx_tool.manifest import metadata_section
+from mpx_tool.media import MEDIA_GUIDE
 
 _RES = "mpx_tool.commands.resource.web"
 
@@ -93,6 +94,7 @@ def cmd_web_init(args: argparse.Namespace) -> None:
     # ── Docs (GUIDE.md carries the shared metadata contract) ─────
     guide = read_resource(_RES, "GUIDE.md")
     write_file(target_dir / "GUIDE.md", f"{guide.rstrip()}\n\n{metadata_section('AWA')}")
+    write_file(target_dir / "media" / "README.md", MEDIA_GUIDE)
 
     report_scaffolded(
         "web",

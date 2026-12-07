@@ -223,8 +223,6 @@ def cmd_rl_manifest(args: argparse.Namespace) -> None:
         "version": version,
         "readme": args.readme or skill.get("summary") or f"An RL {kind} policy for Mini Pupper 4 {robot.upper()}.",
         "tags": [],
-        "icon_url": "",
-        "banner_url": "",
         "artifact": artifact,
         "robot": robot,
         "policy_name": name,

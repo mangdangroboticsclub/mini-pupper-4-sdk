@@ -24,6 +24,7 @@ from mpx_tool.commands.scaffold import (
     write_manifest_file,
 )
 from mpx_tool.manifest import metadata_section
+from mpx_tool.media import MEDIA_GUIDE
 
 _RES = "mpx_tool.commands.resource.move"
 
@@ -118,10 +119,9 @@ def cmd_move_init(args: argparse.Namespace) -> None:
             "version": version,
             "readme": "A WASM skill for the MPX-Dog quadruped robot.",
             "tags": [],
-            "icon_url": "",
-            "banner_url": "",
         },
     )
+    write_file(out_dir / "media" / "README.md", MEDIA_GUIDE)
 
     (out_dir / "build").mkdir(parents=True, exist_ok=True)
 

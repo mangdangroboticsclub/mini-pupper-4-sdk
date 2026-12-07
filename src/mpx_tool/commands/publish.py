@@ -19,6 +19,7 @@ from pathlib import Path
 
 from mpx_tool.currency import parse_price_minor
 from mpx_tool.manifest import parse_semver, write_manifest
+from mpx_tool.media import MEDIA_KINDS, discover_media, prepare_media
 from mpx_tool.resources import DEVELOPER_PORTAL_URL, SKILL_TESTER_URL
 from mpx_tool.rl import PolicyValidationError, inspect_policy
 from mpx_tool.storefront import normalise_manifest_metadata
@@ -65,11 +66,39 @@ def add_publish_parser(sub: argparse._SubParsersAction) -> None:
         default=None,
         help="Provider-supported ISO 4217 currency for --price (default: USD)",
     )
+    p.add_argument(
+        "--clear-icon",
+        action="store_true",
+        help="Remove the current storefront icon without uploading a replacement",
+    )
+    p.add_argument(
+        "--clear-banner",
+        action="store_true",
+        help="Remove the current promotional banner without uploading a replacement",
+    )
 
 
 # ── Semver helpers ──────────────────────────────────────────────
 
 _parse_semver = parse_semver  # kept for backward-compatible imports
+
+
+def _confirm_media_warnings() -> bool:
+    """Confirm warned-about artwork; never bypass confirmation on input EOF."""
+    while True:
+        try:
+            response = input("Proceed? (Y/n) ").strip().lower()
+        except EOFError:
+            print(
+                "\n❌ Media confirmation is required. Run interactively or adjust the images.",
+                file=sys.stderr,
+            )
+            raise SystemExit(1) from None
+        if response in {"", "y", "yes"}:
+            return True
+        if response in {"n", "no"}:
+            return False
+        print("Please enter 'y' or 'n'.")
 
 
 def _prompt_semver_bump(current_version: str) -> str | None:
@@ -293,6 +322,38 @@ def cmd_publish(args: argparse.Namespace) -> None:
             )
             sys.exit(1)
 
+    # ── Storefront media ────────────────────────────────────────
+    clear_media = {
+        "icon": bool(getattr(args, "clear_icon", False)),
+        "banner": bool(getattr(args, "clear_banner", False)),
+    }
+    try:
+        local_media = discover_media(skill_dir)
+        for kind in MEDIA_KINDS:
+            if kind in local_media and clear_media[kind]:
+                raise ValueError(f"Local {kind} media conflicts with '--clear-{kind}'.")
+        prepared_media, media_warning_messages = prepare_media(local_media)
+    except (OSError, ValueError) as e:
+        print(f"❌ {e}", file=sys.stderr)
+        sys.exit(1)
+
+    for warning in media_warning_messages:
+        print(f"⚠️  {warning}")
+    if media_warning_messages and not _confirm_media_warnings():
+        print("Publish cancelled. Update the images in 'media/' and try again.")
+        return
+    media_payload = {kind: item.payload() for kind, item in prepared_media.items()}
+
+    # Keep source metadata separate: transient upload state and generated CDN
+    # URLs must never leak into manifest.json during semver-conflict retries.
+    publish_manifest = manifest.copy()
+    for kind in MEDIA_KINDS:
+        url_field = f"{kind}_url"
+        if kind in prepared_media:
+            publish_manifest.pop(url_field, None)
+        elif clear_media[kind]:
+            publish_manifest[url_field] = ""
+
     # ── Publish ──────────────────────────────────────────────────
     client = GatewayClient(gateway_url=getattr(args, "gateway_url", None))
     print(f"📤 Publishing '{title}' ({skill_id}) v{version}...")
@@ -303,12 +364,14 @@ def cmd_publish(args: argparse.Namespace) -> None:
             title=title,
             version=ver,
             artifact_b64=artifact_b64,
-            manifest=manifest,
+            manifest=publish_manifest,
             token=token,
             skill_type=skill_type,
             source_language=source_language,
             price_minor=price_minor,
             currency=currency,
+            media=media_payload or None,
+            clear_media=clear_media if any(clear_media.values()) else None,
         )
 
     try:
@@ -326,6 +389,7 @@ def cmd_publish(args: argparse.Namespace) -> None:
             return
 
         manifest["version"] = new_version
+        publish_manifest["version"] = new_version
         write_manifest(manifest_path, manifest)
         print(f"   Updated manifest.json version to {new_version}")
         version = new_version
@@ -341,6 +405,9 @@ def cmd_publish(args: argparse.Namespace) -> None:
             print(f"   {body['message']}")
         if "path" in body:
             print(f"   📍 {body['path']}")
+        for field, label in (("icon_url", "Icon"), ("banner_url", "Banner")):
+            if body.get(field):
+                print(f"   🖼️  {label}: {body[field]}")
         if body.get("visibility") == "hidden":
             print(f"   🔒 Hidden from the store. Make public with: mpx visibility {skill_id} public")
         print(f"   Developer portal: {DEVELOPER_PORTAL_URL}")

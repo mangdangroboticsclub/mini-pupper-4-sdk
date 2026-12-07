@@ -28,12 +28,22 @@ class GatewayPublishTests(unittest.TestCase):
         body = request.call_args.kwargs["data"]
         self.assertNotIn("price_minor", body)
         self.assertNotIn("currency", body)
+        self.assertNotIn("media", body)
+        self.assertNotIn("clear_media", body)
 
     def test_publish_sends_integer_minor_units(self):
         _, request = self.publish(price_minor=100, currency="JPY")
         body = request.call_args.kwargs["data"]
         self.assertEqual(body["price_minor"], 100)
         self.assertEqual(body["currency"], "JPY")
+
+    def test_publish_includes_converted_media_and_explicit_clears(self):
+        media = {"icon": {"filename": "icon.webp", "content_type": "image/webp", "data": "YQ=="}}
+        clear_media = {"icon": False, "banner": True}
+        _, request = self.publish(media=media, clear_media=clear_media)
+        body = request.call_args.kwargs["data"]
+        self.assertEqual(body["media"], media)
+        self.assertEqual(body["clear_media"], clear_media)
 
     def test_visibility_is_authenticated_and_owner_scoped_by_route(self):
         self.client._request_with_status = Mock(return_value=(200, {"visibility": "public"}))

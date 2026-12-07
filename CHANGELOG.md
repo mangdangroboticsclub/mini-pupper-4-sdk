@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Storefront media:** `mpx publish` discovers optional `media/icon.*` and `media/banner.*` files,
+  converts any Pillow-supported image to static WebP, and warns about low resolution or unexpected
+  aspect ratios without resizing or cropping, with a `Proceed? (Y/n)` confirmation before upload.
+  `--clear-icon` and `--clear-banner` remove managed
+  artwork explicitly. New Move and Web scaffolds include `media/README.md`. The gateway's managed
+  media handler is required before local uploads can be served from the CDN.
 - **Robot storage and RAM:** `mpx doctor --robot` and `mpx rl status` show how full the robot's storage is and
   how much RAM is left, with a warning when either runs low (firmware `GET /v1/system/health`; older firmware:
   the storage from `/v1/fs/info`). `mpx rl upload` checks for room before sending and says how much is free;
