@@ -10,7 +10,7 @@ with `pip`.
 3. [Other ways to install](#other-ways-to-install)
 4. [Docker (optional)](#docker-optional)
 5. [Updating and uninstalling](#updating-and-uninstalling)
-6. [Problems](#problems)
+6. [Troubleshooting](#troubleshooting)
 
 ## Recommended: pip in a virtual environment
 
@@ -125,12 +125,12 @@ mpx --version
 ```
 
 After an update, rebuild your Move skills: the SDK header ships with `mpx`
-([why](MOVE_SKILLS.md#upgrading-to-a-new-host-abi)).
+([why](move/ROBOT.md#host-abi-compatibility)).
 
 To uninstall, delete the virtual environment folder (`mpx-venv`). Nothing else is installed.
 Your login token is `~/.mpx-token`.
 
-## Problems
+## Troubleshooting
 
 | Problem | Fix |
 |---|---|

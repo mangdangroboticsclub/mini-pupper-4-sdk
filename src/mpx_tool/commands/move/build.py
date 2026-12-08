@@ -337,7 +337,7 @@ def _check_header(source: Path, cwd: Path) -> None:
 
     `mpx move init` copies the header into the project, and the build compiles
     against that copy. After an mpx upgrade (a new host ABI), an old copy gives
-    a binary the firmware cannot link (docs/MOVE_SKILLS.md)."""
+    a binary the firmware cannot link (docs/move/ROBOT.md)."""
     if source.suffix.lower() not in (".c", ".cc", ".cpp"):
         return
     import importlib.resources

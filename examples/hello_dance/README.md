@@ -32,7 +32,7 @@ You don't need Docker: without it, `mpx` builds with zig from `pip install "mpx[
 
 ## 2. Try it in the browser (optional)
 
-Open the [Move Skill Tester](https://md-robotics-mp4-skill-tester.static.hf.space/) and load
+Open the [Move Skill Tester](https://md-robotics-mp4-skill-tester.hf.space/) and load
 `build/hello_dance.wasm`.
 
 ## 3. Upload it to the robot
@@ -77,4 +77,5 @@ Open `src/hello_dance.c` and change the dance. The robot's functions are all in
 Then build, upload and run again. To share it in the skill store, give it your own `slug` and
 `title` in `manifest.json` and see [docs/PUBLISHING.md](../../docs/PUBLISHING.md).
 
-More about Move skills: [docs/MOVE_SKILLS.md](../../docs/MOVE_SKILLS.md).
+More about Move skills: [build and test](../../docs/move/BUILD.md) ·
+[robot operation](../../docs/move/ROBOT.md) · [troubleshooting](../../docs/move/TROUBLESHOOTING.md).

@@ -4,7 +4,7 @@ A policy folder (``policy.npz`` + its ``<robot>_contract.json``, as
 mini_pupper_4_rl's ``python -m mp4_rl.common.export`` writes it) is packed
 into one ``.mpxp`` file (:func:`export_policy`), uploaded to the robot
 (``POST /v1/policy/upload``) and run there (``/v1/policy``). See
-docs/RL_SKILLS.md.
+docs/rl/EXPORT.md and docs/rl/ROBOT.md.
 
 Any skill, not only walks: the file says which inputs the network reads and
 how the robot runs it (a walk, a one-shot motion such as a jump, a get-up),
@@ -28,7 +28,7 @@ ROBOTS = ("sku1", "sku2")
 POLICY_HEADER_SIZE = 640
 MAX_POLICY_BYTES = 2 * 1024 * 1024
 # The .mpxp container versions the firmware runs: 1 (walks, get-ups, climbs) and 2 (1 + the skill block, the
-# default of `mpx rl export`; docs/RL_SKILLS.md "New kinds of skills").
+# default of `mpx rl export`; docs/rl/EXPORT.md "Continuous, one-shot and get-up skills").
 FORMAT_VERSIONS = (1, 2)
 # Format 2's skill block, the last SKILL_BLOCK_BYTES of the file (firmware docs/RL_SKILL_CONTRACT.md)
 SKILL_BLOCK_BYTES = 340

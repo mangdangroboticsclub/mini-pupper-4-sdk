@@ -75,15 +75,15 @@ uploaded policy** (tap **Open** to run it from the phone).
 
 ## 4. Publish it (after testing)
 
-Generate the marketplace manifest above the policy, review its metadata, then publish with an
-RL-enabled gateway:
+Generate the marketplace manifest above the policy, review its metadata, then publish through a
+store with RL support:
 
 ```bash
 mpx rl manifest build/rl_walker_sku2.mpxp --slug my-walker
 mpx publish .
 ```
 
-New listings start hidden. Use `mpx visible <your username>~my-walker on` to make one public.
+New listings start hidden. Use `mpx visibility <your-username>~my-walker public` to make one public.
 The policy stays private to you unless you change its visibility. See
 [docs/PUBLISHING.md](../../docs/PUBLISHING.md) for metadata and pricing.
 
@@ -117,4 +117,5 @@ mpx rl export ../mini_pupper_4_rl/runs/exports/my_walker --name my_walker
 mpx rl upload build/my_walker.mpxp
 ```
 
-The full guide, with safety rules and troubleshooting: [docs/RL_SKILLS.md](../../docs/RL_SKILLS.md).
+More detail: [robot safety and controls](../../docs/rl/ROBOT.md) ·
+[policy export](../../docs/rl/EXPORT.md) · [troubleshooting](../../docs/rl/TROUBLESHOOTING.md).

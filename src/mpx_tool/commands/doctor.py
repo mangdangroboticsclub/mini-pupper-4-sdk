@@ -52,7 +52,7 @@ def cmd_doctor(args: argparse.Namespace) -> None:
     print("\nRL skills")
     np_ok = importlib.util.find_spec("numpy") is not None
     _line(np_ok, "numpy (mpx rl export)", "installed" if np_ok else 'missing → pip install "mpx[rl]"')
-    _line(None, "Training", "mini_pupper_4_rl, on Linux with an NVIDIA GPU (see docs/RL_SKILLS.md)")
+    _line(None, "Training", "mini_pupper_4_rl, on Linux with an NVIDIA GPU (see docs/rl/TRAINING.md)")
 
     print("\nWeb skills")
     _line(docker or None, "Docker (mpx web up)", "running" if docker else "needed only to test Web skills locally")
