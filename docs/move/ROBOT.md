@@ -23,8 +23,8 @@ HTTP port.
 
 ## Host ABI compatibility
 
-Robot host functions use a versioned ABI. If the firmware reports an ABI mismatch, install the SDK
-version matching that firmware, rebuild the skill, and upload the new `.wasm` file. Do not reuse a
-binary built against an incompatible host ABI.
+Robot host functions use a versioned application binary interface (ABI). If the firmware reports
+an ABI mismatch, install the SDK version matching that firmware, rebuild the skill, and upload the
+new `.wasm` file. Do not reuse a binary built against an incompatible host ABI.
 
 Next: [publish the skill](PUBLISH.md), or see [Move troubleshooting](TROUBLESHOOTING.md).

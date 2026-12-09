@@ -22,9 +22,13 @@ no manual cloud storage setup is needed.
 ## Sessions and actions
 
 A skill must exist in the store and be assigned to the selected robot before a session can start.
-Publish and assign it in the app, then run:
+Publish and assign it in the app. Session commands use `http://localhost:9808` by default. To use
+a cloud worker, set its URL first:
 
 ```sh
+# Omit this line to use the local worker.
+export AWA_WORKER_URL=<cloud-worker-url>
+
 mpx web session start <username>~<slug> --robot <robot-uuid>
 mpx web session list
 mpx web session get <session-id>
@@ -32,8 +36,10 @@ mpx web session action <session-id> getPage '{"targetUrl":"https://example.com"}
 mpx web session end <session-id>
 ```
 
-The start command prints JSON containing the session ID. The optional final argument to `action`
-must be a JSON object string. Successful actions print their returned data.
+Instead of setting `AWA_WORKER_URL`, pass `--worker-url <cloud-worker-url>` before `web` in each
+session command. The start command prints JSON containing the session ID. The optional final
+argument to `action` must be a JSON object string. Successful actions print their returned data.
+Actions within one session share a persistent browser page and context.
 
 Inspect a published skill's README and action documentation with:
 

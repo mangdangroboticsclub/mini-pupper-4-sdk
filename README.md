@@ -1,8 +1,36 @@
 # Mini Pupper 4 SDK
 
-**`mpx`** is a command-line SDK for building Mini Pupper 4 skills: Move animations and
-locomotion, trained RL policies, and Web browser automations. Develop on your computer, test on
-the robot, and optionally publish through the MangDang skill store.
+**`mpx`** is a Python SDK and command-line tool for Mini Pupper 4. Use it to create, build, test
+and publish Move animations and locomotion, reinforcement-learning (RL) policies, and Web browser
+automations.
+
+## How the pieces fit
+
+Move and RL skills run on the robot. Web skills run in a sandboxed browser on a local or cloud
+Agentic Web Actions (AWA) worker, not on the robot. The MPX app installs and runs robot skills and
+assigns Web skills to robots. Cloud services provide accounts, the MangDang skill store and the
+core gateway used for publishing.
+
+```mermaid
+flowchart LR
+    Source["Move, RL or Web<br/>skill source"] --> CLI["MPX Python SDK / mpx CLI<br/>on your computer"]
+    CLI -->|"direct LAN upload<br/>.wasm or .mpxp"| Robot["Mini Pupper 4<br/>Move and RL runtime"]
+    CLI -->|"seed local project files"| Local["Local AWA worker<br/>Docker on your computer"]
+    CLI -->|"publish Move, RL or Web"| Services["Cloud services<br/>skill store + core gateway"]
+    CLI -->|"start / action for robot UUID<br/>configured cloud worker"| Cloud["Cloud AWA worker<br/>Web runtime"]
+    Services -->|"published Web package<br/>+ assignment check"| Cloud
+    Services -->|"published Web package<br/>+ assignment check"| Local
+    Services -->|"download Move / RL releases"| App["MPX app"]
+    App -->|"run installed robot skills"| Robot
+    App -->|"assign Web skill to robot"| Services
+    Local --> Sites["Websites"]
+    Cloud --> Sites
+```
+
+Publishing distributes a release; it does not upload directly to the robot. Store visibility and
+robot assignment are separate settings. Every Web session requires a published, assigned skill;
+the robot UUID supplies authorization context while the browser runs on the worker. Move and RL
+development does not require publishing.
 
 ## Install
 
@@ -40,11 +68,11 @@ build, upload and run again.
 | Family | Use it for | Documentation |
 |---|---|---|
 | **Move** | Stand, walk, turn, dance and gesture animations | [Move skills](docs/move/README.md) |
-| **RL** | Trained neural-network policies for robust locomotion | [RL skills](docs/rl/README.md) |
+| **RL** | Trained neural-network policies for locomotion and recovery | [RL skills](docs/rl/README.md) |
 | **Web** | JavaScript browser automations using Playwright | [Web skills](docs/web/README.md) |
 
-Each family guide contains its own quickstart, task-specific instructions and troubleshooting.
-RL users should read the [safety and robot setup guide](docs/rl/ROBOT.md) before running a policy.
+Each family guide includes a quickstart, task-specific instructions and troubleshooting. Read the
+[RL safety and robot setup guide](docs/rl/ROBOT.md) before running a policy.
 
 ## Examples
 
@@ -55,7 +83,6 @@ RL users should read the [safety and robot setup guide](docs/rl/ROBOT.md) before
 
 Publishing is optional for private robot testing. When your skill is ready, see its family
 publishing guide and the shared [metadata and manifest reference](docs/PUBLISHING.md).
-New store listings start hidden.
 
 ## Reference and help
 

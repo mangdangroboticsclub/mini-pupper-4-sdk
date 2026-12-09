@@ -1,7 +1,28 @@
 # RL skills
 
-RL skills run trained neural-network policies directly on Mini Pupper 4's ESP32 at 50 Hz. The
-included walker works without a GPU; train your own policy only when you need different behavior.
+RL skills run trained neural-network policies directly on Mini Pupper 4's ESP32 at 50 Hz. Use
+the included walker without a GPU; train a policy only when you need different behavior.
+
+The network runs on the robot, not on your computer. During a run, the SDK sends commands and
+keepalives while the firmware handles the 50 Hz control loop:
+
+```mermaid
+sequenceDiagram
+    participant CLI as mpx on your computer
+    participant Robot as Mini Pupper 4 firmware
+    CLI->>Robot: Upload .mpxp and select policy
+    CLI->>Robot: Start run with velocity and duration
+    par Robot control loop
+        loop Every 20 ms (50 Hz)
+            Robot->>Robot: Read sensors, evaluate policy, update servos
+        end
+    and SDK keepalives
+        loop Every 0.25 seconds
+            CLI->>Robot: Keepalive
+        end
+    end
+    Note over Robot: Stop within 2 seconds if keepalives stop
+```
 
 ## Try the example
 

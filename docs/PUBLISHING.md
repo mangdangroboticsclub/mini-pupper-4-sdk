@@ -127,6 +127,11 @@ mpx publish .
 The login token is stored in `~/.mpx-token`. Artifact selection and validation are handled by the
 family-specific publishing workflow linked above.
 
+Publishing uploads a release to the skill store; it does not deploy directly to a robot. Install
+published Move and RL releases through the MPX app. For Web skills, assign the published skill to
+a robot in the app before starting a cloud session. During development, deploy directly with
+`mpx move upload` or `mpx rl upload`.
+
 ### Pricing
 
 Prices use major currency units. New listings are free unless a price is supplied:

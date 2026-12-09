@@ -16,6 +16,7 @@ path, robot model, policy name, kind and format. Existing manifests are not over
 `mpx rl manifest` receives `--force`.
 
 During publish, the SDK derives policy compatibility and digest metadata from the binary again,
-so replacing the `.mpxp` cannot leave stale compatibility fields in the upload. New listings start
-hidden. See [Skill metadata and manifests](../PUBLISHING.md) for common metadata, artwork, pricing
-and visibility.
+so replacing the `.mpxp` cannot leave stale compatibility fields in the upload. Publishing creates
+a store release rather than deploying to the robot; install published releases through the MPX app.
+See [Skill metadata and manifests](../PUBLISHING.md) for common metadata, artwork, pricing and
+visibility.

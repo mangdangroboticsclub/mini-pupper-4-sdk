@@ -8,7 +8,7 @@ is a quick index; the family guides explain complete workflows.
 | Command | Purpose |
 |---|---|
 | `mpx doctor [--robot] [--ip <address>] [--port <port>]` | Check Python, build tools, Docker and optionally the robot. |
-| `mpx signup` | Create a store account. |
+| `mpx signup <username>` | Create a store account. |
 | `mpx login <username>` | Sign in to the store. |
 | `mpx logout` | Sign out on this computer. |
 | `mpx publish [dir]` | Publish the skill in `dir`, defaulting to the current directory. |

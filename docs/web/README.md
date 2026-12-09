@@ -1,7 +1,23 @@
 # Web skills
 
-Web skills, also called Agentic Web Actions (AWA), automate websites with JavaScript. A skill
-contains action handlers and a persistent browser page that keeps its state between actions.
+Web skills, also called Agentic Web Actions (AWA), automate websites with JavaScript. Each
+session gives the action handlers a persistent browser page, so state carries over between actions.
+The browser runs in an AWA worker, not on the robot.
+
+```mermaid
+flowchart LR
+    Caller["mpx CLI or agent"] -->|"start session / call action"| Worker
+    Worker["AWA worker<br/>local Docker or cloud"]
+    Worker -->|"invoke action"| Handler["skill.js handler"]
+    Handler -->|"$awa browser API"| Browser["Persistent browser<br/>context and page"]
+    Browser -->|"page data"| Handler
+    Browser --> Site["Website"]
+    Handler -->|"JSON result"| Worker
+    Worker -->|"action response"| Caller
+```
+
+An AWA worker can run locally in Docker or in the cloud. Every session requires a published skill
+assigned to a robot; the assignment authorizes the session.
 
 ## Create a skill
 
@@ -33,17 +49,23 @@ Run `seed` again after editing `skill.js` or `manifest.json`. Stop the runtime w
 
 ## Run actions in a session
 
-Publish the skill and assign it to your robot in the app first. Then create a browser session:
+Publish the skill and assign it to your robot in the app. Then create a browser session:
 
 ```sh
 mpx login <username>
 mpx publish shop.example.com
+
+# Omit this line to use the local worker at http://localhost:9808.
+export AWA_WORKER_URL=<cloud-worker-url>
+
 mpx web session start <username>~<slug> --robot <robot-uuid>
 mpx web session action <session-id> getPage '{"targetUrl":"https://example.com"}'
 mpx web session end <session-id>
 ```
 
-The start command prints the session ID. Actions in one session share the same browser context.
+Instead of setting `AWA_WORKER_URL`, pass `--worker-url <cloud-worker-url>` before `web` in each
+session command. The start command prints the session ID. Actions in one session share the same
+browser context.
 
 ## Learn more
 

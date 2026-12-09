@@ -1,9 +1,8 @@
-# Example: the RL walker (an RL skill)
+# Example: RL walker (RL skill)
 
-A walk policy trained with reinforcement learning in simulation, running on the robot's own
-ESP32 at 50 Hz. It walks in every direction, turns in place and rides out shoves. This folder has
-the trained walker for both robots, ready to put on the robot. No GPU is needed for this
-example.
+This example exports a walk policy trained in simulation and runs it on the robot's ESP32 at
+50 Hz. The robot can walk in any direction, turn in place and maintain balance. Policies for both
+robot models are included; no GPU is needed.
 
 ```
 rl_walker/
@@ -15,7 +14,7 @@ rl_walker/
 
 ## 1. Export: pack the policy for the robot
 
-With `mpx` installed ([install](../../docs/INSTALL.md)). Pick the folder for your robot:
+Install `mpx` ([instructions](../../docs/INSTALL.md)), then choose the folder for your robot:
 
 ```bash
 cd examples/rl_walker
@@ -27,17 +26,17 @@ build/rl_walker_sku2.mpxp: rl_walker_sku2 for sku2, net [450, 128, 128, 64, 12],
 ✅ Exported build/rl_walker_sku2.mpxp  (384 KB)
 ```
 
-The `.mpxp` file holds the network, the calibration it was trained with, the safety limits,
-and test inputs. The robot uses those test inputs to check its own maths.
+The `.mpxp` file holds the network, training calibration, safety limits and test inputs. The
+robot uses those inputs to verify its policy calculations.
 
 ## 2. Upload it to the robot
 
-The robot needs the current firmware (with policy upload). Put it on the same Wi-Fi as your
-computer, and **read the IP on its screen**: that is `<robot IP>` below. It can change from day
-to day, so check it each time. On its own hotspot `MP4-XXXXXX` you can leave out `--ip`.
+The robot needs firmware with RL policy upload support. Connect it and your computer to the same
+Wi-Fi, then read the IP on its screen; it can change between sessions. On the robot's
+`MP4-XXXXXX` hotspot, omit `--ip`.
 
 ```bash
-mpx rl upload build/rl_walker_sku2.mpxp --ip <robot IP>
+mpx rl upload build/rl_walker_sku2.mpxp --ip <robot-ip>
 ```
 
 ```
@@ -53,37 +52,37 @@ The robot saves it in flash as the policy `custom`, then self-tests it.
 start (it measures its gyro in the first second).
 
 ```bash
-mpx rl run --vx 0.05 --seconds 5 --ip <robot IP>
+mpx rl run --vx 0.05 --seconds 5 --ip <robot-ip>
 ```
 
-It stands for 2 s, then steps for 5 s and stops. **Ctrl+C stops it at once.** If your laptop
-loses Wi-Fi, the robot stops by itself within 2 s.
+It stands for 2 seconds, walks for 5 seconds and stops. Press **Ctrl+C** to stop the run. If
+the computer loses Wi-Fi, the robot stops automatically within 2 seconds.
 
 **Then on the floor**, with space around it:
 
 ```bash
-mpx rl run --vx 0.10 --seconds 10 --ip <robot IP>     # forward
-mpx rl run --wz 1.0  --seconds 5  --ip <robot IP>     # turn in place
-mpx rl run --vy 0.05 --seconds 5  --ip <robot IP>     # sideways
-mpx rl run --seconds 0 --ip <robot IP>                # stand and balance until Ctrl+C: push it gently
-mpx rl log -o run.csv --ip <robot IP>                 # the last run, one line per 20 ms
+mpx rl run --vx 0.10 --seconds 10 --ip <robot-ip>     # forward
+mpx rl run --wz 1.0  --seconds 5  --ip <robot-ip>     # turn in place
+mpx rl run --vy 0.05 --seconds 5  --ip <robot-ip>     # sideways
+mpx rl run --seconds 0 --ip <robot-ip>                # stand and balance until Ctrl+C
+mpx rl log -o run.csv --ip <robot-ip>                 # the last run, one line per 20 ms
 ```
 
-After a reboot the robot starts with its built-in walk. Switch back with
-`mpx rl use custom --ip <robot IP>`. In the app it is under **Skills → RL skills** as **Your
-uploaded policy** (tap **Open** to run it from the phone).
+After a reboot, the robot may start with its built-in walk. Switch back with
+`mpx rl use custom --ip <robot-ip>`. In the app, find it under **Skills → RL skills** as **Your
+uploaded policy** and tap **Open** to run it.
 
 ## 4. Publish it (after testing)
 
-Generate the marketplace manifest above the policy, review its metadata, then publish through a
-store with RL support:
+Generate a store manifest in the project root, review its metadata, then publish through a store
+with RL support:
 
 ```bash
 mpx rl manifest build/rl_walker_sku2.mpxp --slug my-walker
 mpx publish .
 ```
 
-New listings start hidden. Use `mpx visibility <your-username>~my-walker public` to make one public.
+New listings start hidden. Use `mpx visibility <your-username>~my-walker public` to make yours public.
 The policy stays private to you unless you change its visibility. See
 [docs/PUBLISHING.md](../../docs/PUBLISHING.md) for metadata and pricing.
 
@@ -93,8 +92,8 @@ The policy stays private to you unless you change its visibility. See
 sideways, stand. It uses the SDK's `RobotClient`:
 
 ```bash
-python walk_pattern.py --ip <robot IP> --dry     # check: computes everything, no servo moves
-python walk_pattern.py --ip <robot IP>
+python walk_pattern.py --ip <robot-ip> --dry     # check: computes everything, no servo moves
+python walk_pattern.py --ip <robot-ip>
 ```
 
 Edit `PATTERN` at the top to make your own route. Keep speeds at or below 0.15 m/s and
@@ -103,9 +102,9 @@ Edit `PATTERN` at the top to make your own route. Keep speeds at or below 0.15 m
 ## 6. Train your own
 
 The walker was trained in [mini_pupper_4_rl](https://github.com/mangdangroboticsclub/mini_pupper_4_rl)
-on the robot models of [mini_pupper_4_sim](https://github.com/mangdangroboticsclub/mini_pupper_4_sim).
-To make your own version, fine-tune it there (Linux + NVIDIA GPU) and export it. That gives you a
-folder like `policies/sku2`, and steps 1-4 above are then the same:
+with robot models from [mini_pupper_4_sim](https://github.com/mangdangroboticsclub/mini_pupper_4_sim).
+Fine-tune it there on Linux with an NVIDIA GPU, then export the result to a folder like
+`policies/sku2` and follow steps 1–4:
 
 ```bash
 # in mini_pupper_4_rl
@@ -117,5 +116,5 @@ mpx rl export ../mini_pupper_4_rl/runs/exports/my_walker --name my_walker
 mpx rl upload build/my_walker.mpxp
 ```
 
-More detail: [robot safety and controls](../../docs/rl/ROBOT.md) ·
+See also: [robot safety and controls](../../docs/rl/ROBOT.md) ·
 [policy export](../../docs/rl/EXPORT.md) · [troubleshooting](../../docs/rl/TROUBLESHOOTING.md).

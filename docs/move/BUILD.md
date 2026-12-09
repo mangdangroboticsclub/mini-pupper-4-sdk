@@ -50,8 +50,20 @@ C skills include the generated host header:
 The header documents display, movement, pose, servo, delay and other functions. WAT projects include
 `include/host_functions.md`; TypeScript projects include `include/mpx_env.ts`.
 
-Move skills have no direct hardware access. Use the provided host functions. The runtime limits
-linear memory to **128 KB** and execution to **60 seconds**.
+Move skills have no direct hardware access. They call firmware host functions for display,
+movement, poses and servos:
+
+```mermaid
+flowchart LR
+    Source["C, WAT or TypeScript"] -->|"mpx move build"| Wasm[".wasm skill"]
+    Wasm -->|"upload + run"| Runtime
+    subgraph Robot["Mini Pupper 4"]
+        Runtime["Move runtime"] -->|"host calls through<br/>the versioned ABI"| Host["Robot firmware"]
+        Host --> Hardware["Display, servos<br/>and built-in gaits"]
+    end
+```
+
+The runtime limits linear memory to **128 KB** and execution to **60 seconds**.
 
 ## Build
 
@@ -76,8 +88,8 @@ commands. Set the robot address with `MPX_HOST=<robot-ip>`.
 
 ## Test without a robot
 
-Open the [Move Skill Tester](https://md-robotics-mp4-skill-tester.hf.space/) and load the
-compiled `.wasm` file. Browser testing is useful for checking the build and skill behavior before
-uploading. Always test movement carefully on the robot afterward.
+Load the compiled `.wasm` file in the
+[Move Skill Tester](https://md-robotics-mp4-skill-tester.hf.space/) to check its behavior before
+uploading. Then test movement carefully on the robot.
 
 Next: [upload and run on the robot](ROBOT.md).

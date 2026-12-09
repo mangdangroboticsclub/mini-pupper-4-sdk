@@ -4,10 +4,10 @@
 
 ## Skill structure
 
-A Web skill has two runtime inputs:
+A Web skill includes an executable and a store manifest:
 
-- `skill.js` — exports action documentation and handlers;
-- `manifest.json` — contains store metadata and Web skill configuration.
+- `skill.js` — the executable uploaded during publish; it exports runtime action metadata and handlers;
+- `manifest.json` — the source of truth for store metadata and Web skill configuration.
 
 `skill.js` must export `manifest` and `handlers`:
 
@@ -50,8 +50,9 @@ module.exports = {
 ```
 
 The generated project contains placeholder `getPage`, `searchContent`, `extractData` and `fillForm`
-actions. Rename or replace them with actions your site needs. Keep `manifest.actions`,
-`capabilities` and `handlers` synchronized.
+actions. Rename or replace them with actions your site needs. Keep action names, capabilities,
+parameters and return definitions consistent between both manifests and the handlers. The SDK does
+not synchronize them for you.
 
 ## Web manifest fields
 
@@ -65,8 +66,7 @@ In addition to the [common metadata](../PUBLISHING.md#common-metadata), Web proj
 | `urls` | Known URL templates for documentation and reference. |
 | `timeout`, `memoryLimitMB` | Runtime limits enforced by the sandbox. |
 
-Keep the exported manifest in `skill.js` and the project's `manifest.json` synchronized when
-actions or reachable pages change.
+Update both manifests when actions or reachable pages change.
 
 ## Handlers
 

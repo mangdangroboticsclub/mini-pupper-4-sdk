@@ -1,20 +1,19 @@
-# Example: Hello Dance (a Move skill)
+# Example: Hello Dance (Move skill)
 
-Mini Pupper says hello. It shows a happy face, looks left and right, wiggles, walks forward,
-turns left, and then stands still again. The whole skill takes about 12 seconds and is written in
-C, in about 60 lines.
+Mini Pupper shows a happy face, looks left and right, wiggles, walks forward, turns left and
+stands still. The C source is about 60 lines, and the routine takes about 12 seconds.
 
 ```
 hello_dance/
-  src/hello_dance.c     the skill: on_start() runs when you start it
-  include/mpx_host.h    every robot function you can call
-  manifest.json         its name and description for the skill store
+  src/hello_dance.c     skill source; on_start() is its entry point
+  include/mpx_host.h    available robot host functions
+  manifest.json         name and description for the skill store
   Makefile              shortcuts: make build / upload / run
 ```
 
 ## 1. Build
 
-From this folder, with `mpx` installed ([install](../../docs/INSTALL.md)):
+Install `mpx` ([instructions](../../docs/INSTALL.md)), then run from the repository root:
 
 ```bash
 cd examples/hello_dance
@@ -28,7 +27,7 @@ mpx move build src/hello_dance.c --validate
 ✅ hello_dance.wasm is valid
 ```
 
-You don't need Docker: without it, `mpx` builds with zig from `pip install "mpx[local]"`.
+Without Docker, `mpx` builds with zig from `pip install "mpx[local]"`.
 
 ## 2. Try it in the browser (optional)
 
@@ -37,36 +36,34 @@ Open the [Move Skill Tester](https://md-robotics-mp4-skill-tester.hf.space/) and
 
 ## 3. Upload it to the robot
 
-Put the robot on the floor with some space around it, on the same Wi-Fi as your computer.
-**Read the IP on the robot's screen** and use it as `<robot IP>` below. It can change from
-day to day, so check it each time. On the robot's own hotspot `MP4-XXXXXX` you can leave out
-`--ip`.
+Place the robot on a clear, level surface and connect it and your computer to the same Wi-Fi.
+Read the IP on the robot's screen; it can change between sessions. On the robot's `MP4-XXXXXX`
+hotspot, omit `--ip`.
 
 ```bash
-mpx move upload build/hello_dance.wasm --ip <robot IP>
+mpx move upload build/hello_dance.wasm --ip <robot-ip>
 #   ✅ Uploaded to 'hello_dance.wasm'
 ```
 
 ## 4. Run it
 
 ```bash
-mpx move run hello_dance.wasm --ip <robot IP>
+mpx move run hello_dance.wasm --ip <robot-ip>
 #   ✅ started
 ```
 
-The skill stays on the robot. In the app it appears under **Skills → Move skills** as
-**Hello Dance** ("Installed on the robot"): run it from there, or put it on a controller button
-(Home → the pencil on the pad). Run it again whenever you like, or see what is installed with
-`mpx move list --ip <robot IP>`. Remove it with `mpx move delete hello_dance.wasm --ip <robot IP>`.
+The skill remains on the robot under **Skills → Move skills** as **Hello Dance**. Run it from
+the app or assign it to a controller button (**Home → pad pencil**). List installed skills with
+`mpx move list --ip <robot-ip>`; remove this one with
+`mpx move delete hello_dance.wasm --ip <robot-ip>`.
 
-With `make` (macOS, Linux): `make build upload run MPX_HOST=<robot IP>`.
+With `make` (macOS, Linux): `make build upload run MPX_HOST=<robot-ip>`.
 
-## 5. Make it yours
+## 5. Customize the dance
 
-Open `src/hello_dance.c` and change the dance. The robot's functions are all in
-`include/mpx_host.h`. Some to start with:
+Edit `src/hello_dance.c`. The available robot functions are in `include/mpx_host.h`:
 
-| Call | Does |
+| Call | Purpose |
 |---|---|
 | `robot_gait((int)"advance")` … `robot_gait((int)"none")` | start a built-in move, then stop it (`back`, `left`, `right`, `turnL`, `turnR`, `wiggle`, `lookup`, `jump`, …) |
 | `robot_delay_ms(1000)` | wait 1 s |
@@ -77,5 +74,5 @@ Open `src/hello_dance.c` and change the dance. The robot's functions are all in
 Then build, upload and run again. To share it in the skill store, give it your own `slug` and
 `title` in `manifest.json` and see [docs/PUBLISHING.md](../../docs/PUBLISHING.md).
 
-More about Move skills: [build and test](../../docs/move/BUILD.md) ·
+See also: [build and test](../../docs/move/BUILD.md) ·
 [robot operation](../../docs/move/ROBOT.md) · [troubleshooting](../../docs/move/TROUBLESHOOTING.md).

@@ -1,7 +1,7 @@
 # Installing `mpx`
 
-`mpx` is a Python package. **Docker is optional.** Everything for Move and RL skills installs
-with `pip`.
+`mpx` is a Python package. **Docker is optional.** The SDK's Move and RL build/export tools install
+with `pip`; [RL training](rl/TRAINING.md) has separate Linux and NVIDIA requirements.
 
 ## Contents
 
@@ -127,8 +127,9 @@ mpx --version
 After an update, rebuild your Move skills: the SDK header ships with `mpx`
 ([why](move/ROBOT.md#host-abi-compatibility)).
 
-To uninstall, delete the virtual environment folder (`mpx-venv`). Nothing else is installed.
-Your login token is `~/.mpx-token`.
+To uninstall, delete the virtual environment folder (`mpx-venv`). This removes only the Python
+environment. Delete `~/.mpx-token` and `~/.mpx-state.json` as well if you want to remove your login
+token and SDK state. Docker resources and separately installed tools are not removed.
 
 ## Troubleshooting
 
