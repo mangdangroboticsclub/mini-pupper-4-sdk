@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - One of (`mpx doctor` shows what you have):
-  - **No Docker:** `pip install "mpx[local]"` (zig, used automatically)
+  - **No Docker:** `pip install "mpx-sdk[local]"` (zig, used automatically)
   - **Docker:** running Docker Desktop / Engine (the pinned toolchain image)
   - **WASI SDK:** `/opt/wasi-sdk/bin/clang`, or set `WASI_CC`
 

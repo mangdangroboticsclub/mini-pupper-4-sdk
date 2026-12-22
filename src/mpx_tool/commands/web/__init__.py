@@ -1,4 +1,4 @@
-"""web family — merchant web/AWA skill commands (ex mpx-awa)."""
+"""Web family — merchant web/AWA skill commands."""
 
 from mpx_tool.commands.web import (  # noqa: F401
     init,

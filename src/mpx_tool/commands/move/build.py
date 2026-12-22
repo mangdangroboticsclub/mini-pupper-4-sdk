@@ -5,7 +5,7 @@ Compilation runs inside the pinned Docker toolchain image
 use. Without Docker (or with ``--local``) it uses local toolchains:
 
 - C:   WASI_CC / the WASI SDK's clang, else zig from the ``ziglang`` wheel
-       (``pip install "mpx[local]"``: no SDK to install, every OS), else clang
+       (``pip install "mpx-sdk[local]"``: no SDK to install, every OS), else clang
 - WAT: wat2wasm, else the ``wasmtime`` wheel
 - TS:  AssemblyScript's ``asc`` (``npm install -g assemblyscript``)
 
@@ -58,7 +58,7 @@ def _detect_wasi_sdk() -> str | None:
 
 
 def _zig_cc() -> list[str] | None:
-    """``python -m ziglang cc``: the C compiler of ``pip install "mpx[local]"``."""
+    """``python -m ziglang cc``: the C compiler of ``pip install "mpx-sdk[local]"``."""
     if importlib.util.find_spec("ziglang") is None:
         return None
     return [sys.executable, "-m", "ziglang", "cc"]
@@ -222,14 +222,14 @@ def _compile_local(source: Path, output: Path, cwd: Path) -> None:
             ]
         else:
             print("❌ No C compiler for WebAssembly found. The easiest fix (no Docker needed):")
-            print('     pip install "mpx[local]"')
+            print('     pip install "mpx-sdk[local]"')
             raise SystemExit(1)
     elif ext == ".wat":
         wat2wasm = _detect_wat2wasm()
         if not wat2wasm:
             if not _have_wasmtime():
                 print("❌ No WAT compiler found. The easiest fix (no Docker needed):")
-                print('     pip install "mpx[local]"')
+                print('     pip install "mpx-sdk[local]"')
                 raise SystemExit(1)
             import wasmtime
 
@@ -257,7 +257,7 @@ def _compile_local(source: Path, output: Path, cwd: Path) -> None:
             print(err)
         if ext in (".c", ".cc", ".cpp") and cmd[0] == _find_binary(["clang"]) and not _detect_wasi_sdk():
             print("   This is the system clang, which usually cannot build WebAssembly. Use the")
-            print('   no-Docker toolchain instead:  pip install "mpx[local]"')
+            print('   no-Docker toolchain instead:  pip install "mpx-sdk[local]"')
         raise SystemExit(1)
 
 

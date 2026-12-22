@@ -28,14 +28,6 @@ DEFAULT_GCS_BUCKET = os.environ.get("GCS_BUCKET", "awa-skills-dev")
 TOKEN_FILE = Path.home() / ".mpx-token"
 STATE_FILE = Path.home() / ".mpx-state.json"
 
-# Legacy token/state files, migrated once on first run.
-LEGACY_FILES = [
-    Path.home() / ".mpx-cli-token",
-    Path.home() / ".mpx-awa-token",
-    Path.home() / ".mpx-cli-state.json",
-    Path.home() / ".mpx-awa-state.json",
-]
-
 # ── Pinned Docker images (Decision #8: silverhusky personal hub for now)
 MOVE_TOOLCHAIN_IMAGE = os.environ.get(
     "MPX_MOVE_TOOLCHAIN_IMAGE", "silverhusky/mpx-move-toolchain:0.1.0"

@@ -1,6 +1,7 @@
 import argparse
 import unittest
 
+from mpx_tool import cli
 from mpx_tool.cli import build_parser
 from mpx_tool.resources import DEVELOPER_PORTAL_URL, SKILL_TESTER_URL
 
@@ -31,6 +32,10 @@ class CliResourceTests(unittest.TestCase):
         self.assertEqual(args.version, "1.1.0")
         args = parser.parse_args(["update-manifest", ".", "--banner-url", "https://images.example.com/banner.webp"])
         self.assertEqual(args.banner_url, "https://images.example.com/banner.webp")
+
+    def test_legacy_entry_points_are_removed(self):
+        self.assertFalse(hasattr(cli, "main_legacy_cli"))
+        self.assertFalse(hasattr(cli, "main_legacy_awa"))
 
 
 if __name__ == "__main__":

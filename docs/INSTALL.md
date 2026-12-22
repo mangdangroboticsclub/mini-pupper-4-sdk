@@ -1,16 +1,19 @@
 # Installing `mpx`
 
-`mpx` is a Python package. **Docker is optional.** The SDK's Move and RL build/export tools install
-with `pip`; [RL training](rl/TRAINING.md) has separate Linux and NVIDIA requirements.
+`mpx` is the command installed by the **`mpx-sdk`** Python distribution. **Docker is optional.** The
+SDK's Move and RL build/export tools install with `pip`; [RL training](rl/TRAINING.md) has separate
+Linux and NVIDIA requirements.
 
 ## Contents
 
 1. [Recommended: pip in a virtual environment](#recommended-pip-in-a-virtual-environment)
-2. [What each extra installs](#what-each-extra-installs)
-3. [Other ways to install](#other-ways-to-install)
-4. [Docker (optional)](#docker-optional)
-5. [Updating and uninstalling](#updating-and-uninstalling)
-6. [Troubleshooting](#troubleshooting)
+2. [Isolated command with pipx](#isolated-command-with-pipx)
+3. [Install an exact version or GitHub Release](#install-an-exact-version-or-github-release)
+4. [What each extra installs](#what-each-extra-installs)
+5. [Install from source for SDK development](#install-from-source-for-sdk-development)
+6. [Docker (optional)](#docker-optional)
+7. [Updating and uninstalling](#updating-and-uninstalling)
+8. [Troubleshooting](#troubleshooting)
 
 ## Recommended: pip in a virtual environment
 
@@ -24,7 +27,7 @@ You need **Python 3.10 or newer**:
 ```powershell
 py -m venv $HOME\mpx-venv
 & $HOME\mpx-venv\Scripts\Activate.ps1
-pip install "mpx[all] @ https://github.com/mangdangroboticsclub/mini_pupper_4_sdk/archive/refs/heads/main.zip"
+python -m pip install "mpx-sdk[all]"
 mpx doctor
 ```
 
@@ -36,13 +39,12 @@ If PowerShell refuses to run `Activate.ps1`, allow local scripts once:
 ```bash
 python3 -m venv ~/mpx-venv
 source ~/mpx-venv/bin/activate
-pip install "mpx[all] @ https://github.com/mangdangroboticsclub/mini_pupper_4_sdk/archive/refs/heads/main.zip"
+python -m pip install "mpx-sdk[all]"
 mpx doctor
 ```
 
-The install link is a zip of the repository, so you don't need git. Activate the environment in
-each new terminal (`Activate.ps1` / `source …/activate`), or add its `Scripts` (Windows) or `bin`
-(macOS, Linux) folder to your PATH.
+Activate the environment in each new terminal (`Activate.ps1` / `source …/activate`), or add its
+`Scripts` (Windows) or `bin` (macOS, Linux) folder to your PATH.
 
 `mpx doctor` should end with **All set.**:
 
@@ -58,8 +60,42 @@ RL skills
 All set.
 ```
 
-> **Never `pip install mpx` without the link.** The name `mpx` on PyPI belongs to an unrelated
-> package.
+> The PyPI distribution is `mpx-sdk`. The unrelated `mpx` package on PyPI is not this SDK.
+
+## Isolated command with pipx
+
+[pipx](https://pipx.pypa.io/) installs one global `mpx` command in an isolated Python environment:
+
+```bash
+pipx install "mpx-sdk[all]"
+mpx doctor
+```
+
+This is convenient when you do not want to activate a virtual environment in each terminal.
+
+## Install an exact version or GitHub Release
+
+PyPI retains published versions, so you can select the SDK you used before:
+
+```bash
+python -m pip install --upgrade --force-reinstall "mpx-sdk[all]==0.3.4"
+```
+
+With pipx:
+
+```bash
+pipx install --force "mpx-sdk[all]==0.3.4"
+```
+
+Every tagged release also publishes the same wheel and source archive to
+[GitHub Releases](https://github.com/mangdangroboticsclub/mpx-sdk/releases). Install the 0.3.4 wheel
+directly with:
+
+```bash
+python -m pip install "mpx-sdk[all] @ https://github.com/mangdangroboticsclub/mpx-sdk/releases/download/v0.3.4/mpx_sdk-0.3.4-py3-none-any.whl"
+```
+
+The wheel filename uses `mpx_sdk`; the distribution and requirement name uses `mpx-sdk`.
 
 ## What each extra installs
 
@@ -78,38 +114,27 @@ How the build picks a toolchain:
 
    | Source | Toolchain, in order of preference |
    |---|---|
-   | C | `WASI_CC` / WASI SDK clang → **zig** (`mpx[local]`) → system clang |
-   | WAT | `wat2wasm` (WABT) → **wasmtime** (`mpx[local]`) |
+   | C | `WASI_CC` / WASI SDK clang → **zig** (`mpx-sdk[local]`) → system clang |
+   | WAT | `wat2wasm` (WABT) → **wasmtime** (`mpx-sdk[local]`) |
    | TS | `asc` (`npm install -g assemblyscript`, needs Node.js) |
 
 `mpx move build --show-toolchains` lists what was found. The zig build uses the same link
 settings as the Docker image: no entry point, `on_start` exported, host functions imported from
 `env`, and a 64 KB stack.
 
-## Other ways to install
-
-**From a clone (for developing `mpx` itself):**
+## Install from source for SDK development
 
 ```bash
-git clone https://github.com/mangdangroboticsclub/mini_pupper_4_sdk.git
-cd mini_pupper_4_sdk
+git clone https://github.com/mangdangroboticsclub/mpx-sdk.git
+cd mpx-sdk
 python3 -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\Activate.ps1
-pip install -e ".[all]"
+python -m pip install -e ".[all]"
 python -m unittest discover -s tests
 ```
 
-**With pipx** (one global `mpx` command, isolated):
-
-```bash
-pipx install "mpx[all] @ git+https://github.com/mangdangroboticsclub/mini_pupper_4_sdk.git"
-```
-
-**With git instead of the zip:** replace the link with
-`git+https://github.com/mangdangroboticsclub/mini_pupper_4_sdk.git` (needs git).
-
 ## Docker (optional)
 
-Install Docker Desktop (Windows, macOS) or Docker Engine (Linux). With Docker running:
+Install Docker Desktop (Windows, macOS) or Docker Engine (Linux). When it is running:
 
 - `mpx move build` uses the pinned toolchain image (pulled on first use), and it can build
   TypeScript with no Node.js;
@@ -120,14 +145,20 @@ If Docker is installed but stopped, `mpx move build` says so and builds locally.
 ## Updating and uninstalling
 
 ```bash
-pip install --upgrade --force-reinstall "mpx[all] @ https://github.com/mangdangroboticsclub/mini_pupper_4_sdk/archive/refs/heads/main.zip"
+python -m pip install --upgrade "mpx-sdk[all]"
 mpx --version
 ```
 
-After an update, rebuild your Move skills: the SDK header ships with `mpx`
+With pipx, use `pipx upgrade mpx-sdk`. To install or return to a specific version, use the exact
+version commands above. After an update, rebuild your Move skills: the SDK header ships with `mpx`
 ([why](move/ROBOT.md#host-abi-compatibility)).
 
-To uninstall, delete the virtual environment folder (`mpx-venv`). This removes only the Python
+If you installed the development distribution under its former `mpx` name, use a fresh virtual
+environment or pipx environment when moving to `mpx-sdk`; pip treats them as different
+distributions.
+
+To uninstall from a virtual environment, run `python -m pip uninstall mpx-sdk`, or delete the
+virtual environment folder. With pipx, use `pipx uninstall mpx-sdk`. This removes only the Python
 environment. Delete `~/.mpx-token` and `~/.mpx-state.json` as well if you want to remove your login
 token and SDK state. Docker resources and separately installed tools are not removed.
 
@@ -135,8 +166,8 @@ token and SDK state. Docker resources and separately installed tools are not rem
 
 | Problem | Fix |
 |---|---|
-| `mpx: command not found` / not recognized | activate the virtual environment, or open a new terminal after installing |
-| `error: externally-managed-environment` | you are installing into the system Python: use a virtual environment as above |
-| `No C compiler for WebAssembly found` | `pip install "mpx[local]"` in the same environment |
+| `mpx: command not found` / not recognized | activate the virtual environment, run `pipx ensurepath`, or open a new terminal after installing |
+| `error: externally-managed-environment` | you are installing into the system Python: use a virtual environment or pipx |
+| `No C compiler for WebAssembly found` | `python -m pip install "mpx-sdk[local]"` in the same environment |
 | zig is slow the first time | it builds its runtime once, then caches it (seconds afterwards) |
 | behind a proxy | `pip` reads `HTTPS_PROXY` |

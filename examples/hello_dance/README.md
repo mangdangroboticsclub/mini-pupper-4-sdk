@@ -27,7 +27,7 @@ mpx move build src/hello_dance.c --validate
 ✅ hello_dance.wasm is valid
 ```
 
-Without Docker, `mpx` builds with zig from `pip install "mpx[local]"`.
+Without Docker, `mpx` builds with zig from `pip install "mpx-sdk[local]"`.
 
 ## 2. Try it in the browser (optional)
 

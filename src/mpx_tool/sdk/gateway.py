@@ -1,9 +1,8 @@
 """HTTP client for the MPX marketplace gateway.
 
-Portable — Python stdlib only (urllib). Mirrors the upstream
-``mpx-cli`` gateway client but with a generalized ``publish`` that
-accepts ``skill_type``/``source_language`` so one code path serves
-WASM ("move"), RL and AWA ("web") skill families.
+Portable — Python stdlib only (urllib). One generalized ``publish`` accepts
+``skill_type``/``source_language`` so one code path serves WASM ("move"), RL
+and AWA ("web") skill families.
 """
 
 from __future__ import annotations

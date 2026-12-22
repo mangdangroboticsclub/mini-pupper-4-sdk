@@ -21,7 +21,7 @@ services:
 
   awa-worker:
     image: ${MPX_WEB_WORKER_IMAGE:-silverhusky/mpx-web-worker:0.1.0}
-    container_name: mpx-awa-worker
+    container_name: mpx-web-worker
     depends_on:
       - gcs
     environment:

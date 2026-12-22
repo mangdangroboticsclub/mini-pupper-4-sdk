@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.4
+
+- **PyPI and GitHub Releases:** the Python distribution is now `mpx-sdk`, with versioned wheel and
+  source archives published to PyPI and GitHub Releases by a tag-driven release workflow. The
+  installed command remains `mpx`.
+- **Legacy commands removed:** the development-only `mpx-cli` and `mpx-awa` commands, their
+  compatibility dispatch and their legacy authentication-file migration have been removed.
+- **Package metadata:** added project links and classifiers, modernized license metadata, and added
+  a clean-wheel release smoke test covering command installation and bundled Move resources.
+
 ## 0.3.3
 
 - **Storefront media:** `mpx publish` discovers optional `media/icon.*` and `media/banner.*` files,
@@ -36,7 +46,7 @@
   a `.mpxp` file, upload it to the robot (firmware `POST /v1/policy/upload`) and run it there with
   a dead-man keepalive. Guide: [docs/rl/GUIDE.md](docs/rl/GUIDE.md).
 
-- **No Docker needed for Move skills:** `pip install "mpx[local]"` adds zig (C) and wasmtime
+- **No Docker needed for Move skills:** `pip install "mpx-sdk[local]"` adds zig (C) and wasmtime
   (WAT, validation, inspection). `mpx move build` uses them when Docker is missing or stopped.
 - `mpx doctor`: checks the toolchains, Docker, numpy and (with `--robot`) the robot.
 - `mpx move build` warns when a project's `include/mpx_host.h` differs from the bundled header.

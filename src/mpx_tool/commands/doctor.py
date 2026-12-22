@@ -1,7 +1,7 @@
 """mpx doctor — what this computer can do, and what to install for the rest.
 
 Checks Python, Docker, the local toolchains for Move skills (no Docker
-needed with ``pip install "mpx[local]"``), numpy for RL skills, and
+needed with ``pip install "mpx-sdk[local]"``), numpy for RL skills, and
 optionally the robot.
 """
 
@@ -42,16 +42,16 @@ def cmd_doctor(args: argparse.Namespace) -> None:
     c_ok = bool(tc["zig"] or tc["wasi"])
     c_local = tc["wasi"] or (tc["zig"] and "zig, from the ziglang package")
     _line(c_ok or docker, "C compiler", c_local or ("Docker image" if docker else
-          'missing → pip install "mpx[local]"'))
+          'missing → pip install "mpx-sdk[local]"'))
     wat_ok = bool(tc["wabt"] or tc["wasmtime"])
     _line(wat_ok or docker, "WAT compiler", tc["wabt"] or tc["wasmtime"] or ("Docker image" if docker else
-          'missing → pip install "mpx[local]"'))
+          'missing → pip install "mpx-sdk[local]"'))
     _line(True if tc["asc"] else (True if docker else None), "TypeScript (asc)",
           tc["asc"] or ("Docker image" if docker else "optional → npm install -g assemblyscript"))
 
     print("\nRL skills")
     np_ok = importlib.util.find_spec("numpy") is not None
-    _line(np_ok, "numpy (mpx rl export)", "installed" if np_ok else 'missing → pip install "mpx[rl]"')
+    _line(np_ok, "numpy (mpx rl export)", "installed" if np_ok else 'missing → pip install "mpx-sdk[rl]"')
     _line(None, "Training", "mini_pupper_4_rl, on Linux with an NVIDIA GPU (see docs/rl/TRAINING.md)")
 
     print("\nWeb skills")
@@ -81,5 +81,5 @@ def cmd_doctor(args: argparse.Namespace) -> None:
             print(f"     ⚠️  {w}")
 
     ready = (c_ok or docker) and np_ok
-    print("\n" + ("All set." if ready else 'Tip: pip install "mpx[all]" installs everything that needs no Docker.'))
+    print("\n" + ("All set." if ready else 'Tip: pip install "mpx-sdk[all]" installs everything that needs no Docker.'))
     sys.stdout.flush()

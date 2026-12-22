@@ -37,11 +37,14 @@ development does not require publishing.
 Python 3.10 or newer is required.
 
 ```sh
-pip install "mpx[all] @ https://github.com/mangdangroboticsclub/mini_pupper_4_sdk/archive/refs/heads/main.zip"
+python -m pip install "mpx-sdk[all]"
 mpx doctor
 ```
 
-> Install from the repository above. The unrelated `mpx` package on PyPI is not this SDK.
+To install an exact version, use for example `python -m pip install "mpx-sdk[all]==0.3.4"`.
+The PyPI distribution is named `mpx-sdk`; the unrelated `mpx` package on PyPI is not this SDK.
+Versioned wheels and source archives are also available from
+[GitHub Releases](https://github.com/mangdangroboticsclub/mpx-sdk/releases).
 
 [Installation, extras and troubleshooting →](docs/INSTALL.md)
 

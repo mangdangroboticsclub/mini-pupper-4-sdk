@@ -1,15 +1,23 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mpx"
-version = "0.3.3"
+name = "mpx-sdk"
+version = "0.3.4"
 description = "MPX developer CLI — scaffold, build, test and publish robot (WASM), web (AWA) and RL skills for Mini Pupper 4"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 keywords = ["mpx", "wasm", "awa", "robot", "cli", "reinforcement-learning", "mini-pupper"]
+classifiers = [
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Build Tools",
+]
 dependencies = ["Pillow>=10.4"]
 
 [project.optional-dependencies]
@@ -22,8 +30,12 @@ all = ["ziglang>=0.13,<0.18", "wasmtime>=20", "numpy>=1.24"]
 
 [project.scripts]
 mpx = "mpx_tool.cli:main"
-mpx-cli = "mpx_tool.cli:main_legacy_cli"
-mpx-awa = "mpx_tool.cli:main_legacy_awa"
+
+[project.urls]
+Homepage = "https://github.com/mangdangroboticsclub/mpx-sdk"
+Repository = "https://github.com/mangdangroboticsclub/mpx-sdk"
+Issues = "https://github.com/mangdangroboticsclub/mpx-sdk/issues"
+Changelog = "https://github.com/mangdangroboticsclub/mpx-sdk/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]

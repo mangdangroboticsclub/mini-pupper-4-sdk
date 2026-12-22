@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - One of (`mpx doctor` shows what you have):
-  - **No Docker:** `pip install "mpx[local]"` (wasmtime, used automatically)
+  - **No Docker:** `pip install "mpx-sdk[local]"` (wasmtime, used automatically)
   - **Docker:** running Docker Desktop / Engine (the pinned toolchain image)
   - **WABT:** `wat2wasm` on PATH
 

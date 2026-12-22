@@ -9,7 +9,7 @@ Run `mpx doctor` to inspect your setup. Move builds use one of these toolchains:
 | Setup | Best for |
 |---|---|
 | Docker Desktop or Engine | Automatic, pinned C/WAT/TypeScript build environment. |
-| `pip install "mpx[local]"` | C and WAT builds without Docker. |
+| `pip install "mpx-sdk[local]"` | C and WAT builds without Docker. |
 | WASI SDK | Local C builds; install `clang` under `/opt/wasi-sdk` or set `WASI_CC`. |
 | AssemblyScript | Local TypeScript builds; install with `npm install -g assemblyscript`. |
 

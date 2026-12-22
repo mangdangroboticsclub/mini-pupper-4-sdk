@@ -1,4 +1,4 @@
-"""`mpx move build --local` without Docker: zig for C, wasmtime for WAT (pip install "mpx[local]")."""
+"""`mpx move build --local` without Docker: zig for C, wasmtime for WAT (pip install "mpx-sdk[local]")."""
 
 import importlib.util
 import io
@@ -30,7 +30,7 @@ def _build(source: Path) -> str:
     return out.getvalue()
 
 
-@unittest.skipUnless(HAVE_ZIG and HAVE_WASMTIME, 'needs pip install "mpx[local]"')
+@unittest.skipUnless(HAVE_ZIG and HAVE_WASMTIME, 'needs pip install "mpx-sdk[local]"')
 class ZigBuildTests(unittest.TestCase):
     def test_template_c_skill_links_like_the_docker_build(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -53,7 +53,7 @@ class ZigBuildTests(unittest.TestCase):
         self.assertNotIn("wasi_snapshot_preview1", joined)
 
 
-@unittest.skipUnless(HAVE_WASMTIME, 'needs pip install "mpx[local]"')
+@unittest.skipUnless(HAVE_WASMTIME, 'needs pip install "mpx-sdk[local]"')
 class WatBuildTests(unittest.TestCase):
     def test_wat_builds_with_wasmtime(self):
         with tempfile.TemporaryDirectory() as tmp:

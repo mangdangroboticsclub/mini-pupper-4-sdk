@@ -215,7 +215,7 @@ def export_policy(
     if not (pdir / "policy.npz").is_file():
         raise ExportError(f"{pdir} has no policy.npz: give the exported policy folder (…/policies/sku2)")
     if importlib.util.find_spec("numpy") is None:
-        raise ExportError('mpx rl export needs numpy:  pip install "mpx[rl]"')
+        raise ExportError('mpx rl export needs numpy:  pip install "mpx-sdk[rl]"')
     from mpx_tool.rl import export_mpxp
 
     contract_path = Path(contract) if contract else find_contract(pdir)
