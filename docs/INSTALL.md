@@ -78,21 +78,21 @@ This is convenient when you do not want to activate a virtual environment in eac
 PyPI retains published versions, so you can select the SDK you used before:
 
 ```bash
-python -m pip install --upgrade --force-reinstall "mpx-sdk[all]==0.3.4"
+python -m pip install --upgrade --force-reinstall "mpx-sdk[all]==0.4.0"
 ```
 
 With pipx:
 
 ```bash
-pipx install --force "mpx-sdk[all]==0.3.4"
+pipx install --force "mpx-sdk[all]==0.4.0"
 ```
 
 Every tagged release also publishes the same wheel and source archive to
-[GitHub Releases](https://github.com/mangdangroboticsclub/mpx-sdk/releases). Install the 0.3.4 wheel
+[GitHub Releases](https://github.com/mangdangroboticsclub/mpx-sdk/releases). Install the 0.4.0 wheel
 directly with:
 
 ```bash
-python -m pip install "mpx-sdk[all] @ https://github.com/mangdangroboticsclub/mpx-sdk/releases/download/v0.3.4/mpx_sdk-0.3.4-py3-none-any.whl"
+python -m pip install "mpx-sdk[all] @ https://github.com/mangdangroboticsclub/mpx-sdk/releases/download/v0.4.0/mpx_sdk-0.4.0-py3-none-any.whl"
 ```
 
 The wheel filename uses `mpx_sdk`; the distribution and requirement name uses `mpx-sdk`.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- **Move host ABI v10:** the C header, AssemblyScript declarations and WAT reference now match the
+  firmware's v10 host table. New `mpx_rl_select`, `mpx_rl_start`, `mpx_rl_cmd`, `mpx_rl_stop` and
+  `mpx_rl_status` imports let a Move skill select, start, command, stop and monitor an on-device RL
+  policy. Policy teardown remains owned by the firmware.
+- **Compatibility:** v10 is additive, so v9-built skills continue to run on v10 firmware. Skills
+  importing v10 functions require v10 firmware; firmware on host ABI v9 should use SDK 0.3.4.
+- **Release checks:** ABI resource tests keep the example C header synchronized and verify the v10
+  imports in all three Move languages.
+
 ## 0.3.4
 
 - **PyPI and GitHub Releases:** the Python distribution is now `mpx-sdk`, with versioned wheel and

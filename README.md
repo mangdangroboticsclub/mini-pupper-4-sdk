@@ -41,7 +41,7 @@ python -m pip install "mpx-sdk[all]"
 mpx doctor
 ```
 
-To install an exact version, use for example `python -m pip install "mpx-sdk[all]==0.3.4"`.
+To install an exact version, use for example `python -m pip install "mpx-sdk[all]==0.4.0"`.
 The PyPI distribution is named `mpx-sdk`; the unrelated `mpx` package on PyPI is not this SDK.
 Versioned wheels and source archives are also available from
 [GitHub Releases](https://github.com/mangdangroboticsclub/mpx-sdk/releases).

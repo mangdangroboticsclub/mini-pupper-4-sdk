@@ -1,6 +1,6 @@
 # MPX-Dog Host Functions — WAT Import Reference
 
-Host ABI **v9**. All host functions are registered under the `"env"` module by
+Host ABI **v10**. All host functions are registered under the `"env"` module by
 ESP32 firmware. Import them in `.wat` skills with `(import "env" ...)`.
 Every command returns an `i32` status: `0` (`MPX_OK`) or a negative error.
 Getters return data or an error as documented in `mpx_host.h`. Use `drop` when
@@ -225,3 +225,23 @@ empty request.
 (import "env" "mpx_http_get" (func $mpx_http_get (param i32 i32 i32) (result i32)))
 (import "env" "mpx_http_post" (func $mpx_http_post (param i32 i32 i32 i32) (result i32)))
 ```
+
+## On-device RL Policies (ABI v10)
+
+`mpx_rl_select` accepts a built-in policy id or `custom`, then loads it.
+`mpx_rl_start(0, hold_s)` runs until stopped. `mpx_rl_status` returns 0 idle,
+1 preparing, 2 ramp in, 3 hold in, 4 running, 5 ramp out, 6 hold out, 7 get-up,
+or 8 climb. Keep the skill's control loop alive while a policy is active;
+teardown stops a policy started by the skill.
+
+```wat
+(import "env" "mpx_rl_select" (func $mpx_rl_select (param i32) (result i32)))
+(import "env" "mpx_rl_start" (func $mpx_rl_start (param f32 f32) (result i32)))
+(import "env" "mpx_rl_cmd" (func $mpx_rl_cmd (param f32 f32 f32) (result i32)))
+(import "env" "mpx_rl_stop" (func $mpx_rl_stop (result i32)))
+(import "env" "mpx_rl_status" (func $mpx_rl_status (result i32)))
+```
+
+These imports require firmware host ABI v10 or newer. Checking
+`mpx_abi_version` does not make a module containing them load on older
+firmware, because imports are resolved before `on_start` runs.

@@ -18,7 +18,7 @@
  *       robot_gait((int)"none");
  *   }
  *
- * Host ABI v9 (MPX_ABI_VERSION 9). Every command function returns ``int``:
+ * Host ABI v10 (MPX_ABI_VERSION 10). Every command function returns ``int``:
  * 0 on success or a negative MPX_ERR_* code. Getters return data or an error
  * as documented below. WAMR requires each import type to match the firmware
  * exactly; rebuild skills after updating this header instead of mixing objects
@@ -27,7 +27,8 @@
  * ABI v2 added direct servo-bus access. v3 added control arbitration, clock,
  * drive and foot control. v4 added overlays, ticks and traces. v5 added board
  * scaling. v6 added display, filesystem, music and robot-state functions. v7
- * added microphone capture, v8 speaker playback, and v9 HTTP requests.
+ * added microphone capture, v8 speaker playback, v9 HTTP requests, and v10
+ * on-device RL policy control.
  *
  * Compile with WASI SDK:
  *   /opt/wasi-sdk/bin/clang \
@@ -47,7 +48,7 @@
 extern "C" {
 #endif
 
-#define MPX_ABI_VERSION 9
+#define MPX_ABI_VERSION 10
 
 /* Common return codes. Getters may instead return a non-negative value. */
 #define MPX_OK              0
@@ -634,6 +635,18 @@ extern int mpx_audio_stream_url(int url_ptr);
 extern int mpx_http_get(int url_ptr, int response_ptr, int cap);
 /** Blocking JSON POST; body_ptr 0 sends an empty request. */
 extern int mpx_http_post(int url_ptr, int body_ptr, int response_ptr, int cap);
+
+/* ── On-device RL policies (ABI v10) ───────────────────────────── */
+/** Select a built-in policy id or "custom", then load it. Idle only. */
+extern int mpx_rl_select(int id_ptr);
+/** Start the selected policy; seconds 0 runs until stopped. */
+extern int mpx_rl_start(float seconds, float hold_s);
+/** Set forward/strafe velocity in m/s and yaw rate in rad/s. */
+extern int mpx_rl_cmd(float vx, float vy, float wz);
+/** Stop the policy and ramp back to stand; teardown stops skill-owned policies. */
+extern int mpx_rl_stop(void);
+/** 0 idle, 1 prep, 2 ramp in, 3 hold in, 4 run, 5 ramp out, 6 hold out, 7 get-up, 8 climb. */
+extern int mpx_rl_status(void);
 
 /* ═══════════════════════════════════════════════════════════════════
  *  PART 2 — High-Level Abstractions

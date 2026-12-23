@@ -18,7 +18,7 @@ mpx move run {name}.wasm
 
 ## Host Functions
 
-All host functions are registered under the `"env"` module using host ABI v9.
+All host functions are registered under the `"env"` module using host ABI v10.
 Import them directly in your WAT source. Command functions return `i32`; use
 `drop` after a call when ignoring its status.
 
@@ -28,7 +28,7 @@ Import them directly in your WAT source. Command functions return `i32`; use
 (import "env" "robot_delay_ms" (func $robot_delay_ms (param i32) (result i32)))
 ```
 
-See `include/host_functions.md` for all 107 imports and buffer layouts.
+See `include/host_functions.md` for all 112 imports and buffer layouts.
 
 ## Safety
 

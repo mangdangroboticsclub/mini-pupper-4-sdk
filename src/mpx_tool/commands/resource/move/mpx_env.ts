@@ -9,12 +9,12 @@
  *   } from "../include/mpx_env";
  *
  * All functions are registered under the "env" module by the ESP32 firmware.
- * Host ABI v9: command functions return i32 status; getters return data or
+ * Host ABI v10: command functions return i32 status; getters return data or
  * a negative MPX_ERR_* value. String and buffer arguments are linear-memory
  * pointers. See mpx_host.h for detailed buffer layouts and call semantics.
  */
 
-export const MPX_ABI_VERSION: i32 = 9;
+export const MPX_ABI_VERSION: i32 = 10;
 export const MPX_OK: i32 = 0;
 export const MPX_ERR_ARG: i32 = -1;
 export const MPX_ERR_NOT_LOCKED: i32 = -2;
@@ -264,6 +264,18 @@ export declare function mpx_audio_stream_url(url_ptr: usize): i32;
 export declare function mpx_http_get(url_ptr: usize, response_ptr: usize, cap: i32): i32;
 @external("env", "mpx_http_post")
 export declare function mpx_http_post(url_ptr: usize, body_ptr: usize, response_ptr: usize, cap: i32): i32;
+
+// ── On-device RL policies (ABI v10) ─────────────────────────────
+@external("env", "mpx_rl_select")
+export declare function mpx_rl_select(id_ptr: usize): i32;
+@external("env", "mpx_rl_start")
+export declare function mpx_rl_start(seconds: f32, hold_s: f32): i32;
+@external("env", "mpx_rl_cmd")
+export declare function mpx_rl_cmd(vx: f32, vy: f32, wz: f32): i32;
+@external("env", "mpx_rl_stop")
+export declare function mpx_rl_stop(): i32;
+@external("env", "mpx_rl_status")
+export declare function mpx_rl_status(): i32;
 
 
 // ═══════════════════════════════════════════════════════════════════
