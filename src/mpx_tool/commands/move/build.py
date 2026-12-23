@@ -115,7 +115,7 @@ def add_move_build_parser(sub: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--local",
         action="store_true",
-        help="Use local toolchains (pip install \"mpx[local]\") even when Docker is available",
+        help="Use local toolchains (pip install \"mpx-sdk[local]\") even when Docker is available",
     )
 
 
