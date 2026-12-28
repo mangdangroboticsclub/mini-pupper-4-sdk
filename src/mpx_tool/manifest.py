@@ -78,6 +78,13 @@ _FIELD_ROWS = (
     ("`source_language`", "{language}"),
 )
 
+_MOVE_FIELD_ROWS = (
+    ("`robots`", "Compatible robot models: a non-empty subset of `[\"4\", \"4P\", \"4Q\"]`. Default all three."),
+    ("`abi`", "Host ABI version — set automatically to this SDK's `MPX_ABI_VERSION` on build and publish."),
+    ("`timeout_ms`", "Watchdog timeout in milliseconds (0 = no limit, default 60000). Embedded into the `.wasm`."),
+    ("`features`", "Capabilities auto-detected from `.wasm` host imports on build and publish."),
+)
+
 _WEB_FIELD_ROWS = (
     ("`domain`", "Site this skill drives (AWA routing)."),
     ("`actions`", "Per-action params / returns / examples — the agent dispatches from these."),
@@ -146,6 +153,7 @@ _CHECKLIST = {
         "Update the `readme` one-liner if the skill's purpose changed.",
         "Keep the Quick Start and Host Functions sections above in sync with the code.",
         "Update `source_language` if you switch languages (`c` / `wat` / `ts`) and keep `include/` matched.",
+        "Rebuild (`mpx move build`) after changing code so `features`, `abi` and embedded `timeout_ms` stay current.",
         "Update this doc's own prose — it is what a human reads first.",
         "`mpx publish .` to ship.",
     ),
@@ -165,7 +173,7 @@ def metadata_section(skill_type: str, manifest_name: str = MANIFEST_NAME) -> str
     wasm = str(skill_type).upper() in WASM_TYPES
     family = "move" if wasm else "web"
     doc = _MOVE_DOC if wasm else _WEB_DOC
-    field_rows = _FIELD_ROWS if wasm else (_FIELD_ROWS + _WEB_FIELD_ROWS)
+    field_rows = (_FIELD_ROWS + _MOVE_FIELD_ROWS) if wasm else (_FIELD_ROWS + _WEB_FIELD_ROWS)
     rows = [
         "| {} | {} |".format(field, effect.format(**doc))
         for field, effect in field_rows

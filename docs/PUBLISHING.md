@@ -30,6 +30,11 @@ These fields describe the store listing across families:
 describe artifacts, robot compatibility or runtime behavior; edit those through the family
 workflow. The shared metadata editor preserves fields it does not manage.
 
+Move projects additionally use `robots` (subset of `["4", "4P", "4Q"]`) and `timeout_ms`
+(milliseconds, `0` = unlimited, default `60000`), which you can edit by hand. Their `abi` (SDK
+host ABI version) and `features` (auto-detected host capabilities) are maintained automatically
+by `mpx move build` and `mpx publish` — see [Build and test](move/BUILD.md#manifest-fields).
+
 ## Edit metadata
 
 Run the shared command from any skill project:

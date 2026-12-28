@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0
+
+- **Move manifest compatibility and runtime fields:** Move manifests now include `robots`
+  (`["4", "4P", "4Q"]` by default, validated on build and publish), `abi` (automatically set to
+  the installed SDK's `MPX_ABI_VERSION`), `timeout_ms` (watchdog milliseconds, `0` = unlimited,
+  default `60000`) and `features` (capabilities auto-detected from `.wasm` host imports such as
+  `display`, `network`, `audio`, `microphone`, `motion`, `servos`, `imu`, `filesystem` and `rl`).
+- **Embedded Move metadata:** `mpx move build` and `mpx publish` embed Move metadata as an `"mpx"`
+  custom section in the `.wasm` so the firmware skill registry and watchdog pick up `timeout_ms`
+  and `abi` directly from the uploaded binary.
+- **Move inspection:** new `mpx move inspect <wasm> [--json]` command reports detected features
+  (with the triggering host functions), the minimum ABI implied by imports, and embedded metadata.
+
 ## 0.4.0
 
 - **Move host ABI v10:** the C header, AssemblyScript declarations and WAT reference now match the

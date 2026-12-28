@@ -33,6 +33,16 @@ class CliResourceTests(unittest.TestCase):
         args = parser.parse_args(["update-manifest", ".", "--banner-url", "https://images.example.com/banner.webp"])
         self.assertEqual(args.banner_url, "https://images.example.com/banner.webp")
 
+    def test_move_inspect_is_registered(self):
+        parser = build_parser()
+        args = parser.parse_args(["move", "inspect", "build/skill.wasm", "--json"])
+        self.assertEqual(args.command, "move")
+        self.assertEqual(args.move_command, "inspect")
+        self.assertEqual(args.wasm, "build/skill.wasm")
+        self.assertTrue(args.json)
+        from mpx_tool.commands.move.inspect import cmd_move_inspect
+        self.assertIs(cli._MOVE["inspect"], cmd_move_inspect)
+
     def test_legacy_entry_points_are_removed(self):
         self.assertFalse(hasattr(cli, "main_legacy_cli"))
         self.assertFalse(hasattr(cli, "main_legacy_awa"))

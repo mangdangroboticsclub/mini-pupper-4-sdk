@@ -35,6 +35,7 @@ from mpx_tool.commands.visibility import add_visibility_parser, cmd_visibility
 from mpx_tool.commands.move.build import add_move_build_parser, cmd_move_build
 from mpx_tool.commands.move.delete import add_move_delete_parser, cmd_move_delete
 from mpx_tool.commands.move.init import add_move_init_parser, cmd_move_init
+from mpx_tool.commands.move.inspect import add_move_inspect_parser, cmd_move_inspect
 from mpx_tool.commands.move.list_ import add_move_list_parser, cmd_move_list
 from mpx_tool.commands.move.run import add_move_run_parser, cmd_move_run
 from mpx_tool.commands.move.upload import add_move_upload_parser, cmd_move_upload
@@ -63,6 +64,7 @@ _SHARED = {
 _MOVE = {
     "init": cmd_move_init,
     "build": cmd_move_build,
+    "inspect": cmd_move_inspect,
     "upload": cmd_move_upload,
     "run": cmd_move_run,
     "list": cmd_move_list,
@@ -133,6 +135,7 @@ def build_parser() -> argparse.ArgumentParser:
     move_sub = p_move.add_subparsers(dest="move_command", required=True)
     add_move_init_parser(move_sub)
     add_move_build_parser(move_sub)
+    add_move_inspect_parser(move_sub)
     add_move_upload_parser(move_sub)
     add_move_run_parser(move_sub)
     add_move_list_parser(move_sub)

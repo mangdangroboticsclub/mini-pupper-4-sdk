@@ -25,6 +25,11 @@ from mpx_tool.commands.scaffold import (
 )
 from mpx_tool.manifest import metadata_section
 from mpx_tool.media import MEDIA_GUIDE
+from mpx_tool.move_manifest import (
+    DEFAULT_ROBOTS,
+    DEFAULT_TIMEOUT_MS,
+    sdk_abi_version,
+)
 
 _RES = "mpx_tool.commands.resource.move"
 
@@ -119,6 +124,10 @@ def cmd_move_init(args: argparse.Namespace) -> None:
             "version": version,
             "readme": "A WASM skill for the MPX-Dog quadruped robot.",
             "tags": [],
+            "robots": list(DEFAULT_ROBOTS),
+            "abi": sdk_abi_version(),
+            "timeout_ms": DEFAULT_TIMEOUT_MS,
+            "features": [],
         },
     )
     write_file(out_dir / "media" / "README.md", MEDIA_GUIDE)

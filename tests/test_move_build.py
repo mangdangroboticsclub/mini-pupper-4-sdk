@@ -27,7 +27,7 @@ class MoveBuildResourceTests(unittest.TestCase):
 
             def fake_compile(source, output, cwd):
                 output.parent.mkdir(parents=True, exist_ok=True)
-                output.write_bytes(b"\0asm")
+                output.write_bytes(b"\0asm\x01\0\0\0")
 
             stdout = io.StringIO()
             with patch("mpx_tool.commands.move.build._compile_local", fake_compile):

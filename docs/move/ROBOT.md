@@ -44,4 +44,22 @@ A module importing any v10 function requires v10 firmware. Calling `mpx_abi_vers
 function does not provide a v9 fallback: WAMR resolves all imports before `on_start` can run. Build
 the skill without v10 imports for older firmware.
 
+## Manifest ABI, timeout and embedded metadata
+
+`mpx move build` writes `abi` (the SDK's `MPX_ABI_VERSION`), `timeout_ms`, `robots` and
+auto-detected `features` into `manifest.json`, and embeds them inside the `.wasm` in an `"mpx"`
+custom section. When the robot runs the uploaded skill it applies that `timeout_ms` as its
+watchdog: the default `60000` stops a runaway skill after 60 seconds, and `0` runs until
+explicitly stopped. `mpx move inspect <file.wasm>` shows the metadata embedded in a binary.
+
+## ABI reporting to the PWA
+
+`GET /v1/skills/registry` reports the firmware's host ABI version as top-level `abi_version`,
+alongside each installed skill's declared `abi` and a `compatible` boolean (`abi` unset or `0`
+is treated as compatible/unspecified). The PWA compares the two: a skill whose `abi` is greater
+than the firmware's `abi_version` is flagged with an ABI mismatch message, cannot be run from
+Skills, is omitted from Home quick actions, and is blocked from Store install or PWA `.wasm`
+upload until the firmware is updated. Older firmware that does not report `abi_version` is not
+blocked by the PWA.
+
 Next: [publish the skill](PUBLISH.md), or see [Move troubleshooting](TROUBLESHOOTING.md).

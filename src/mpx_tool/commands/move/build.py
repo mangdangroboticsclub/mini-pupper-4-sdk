@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -23,6 +24,8 @@ import sys
 from pathlib import Path
 
 from mpx_tool.config import MOVE_TOOLCHAIN_IMAGE
+from mpx_tool.manifest import write_manifest
+from mpx_tool.move_manifest import find_move_manifest, sync_move_manifest
 from mpx_tool.resources import SKILL_TESTER_URL
 from mpx_tool.sdk.docker import DockerError, docker_available, ensure_image, run_image
 
@@ -84,6 +87,7 @@ def detect_all() -> dict[str, str | None]:
 # import, a 64 KB stack (2 pages of memory, not zig's default 1 MB).
 _ZIG_FLAGS = [
     "--target=wasm32-wasi",
+    "-mno-call-indirect-overlong",
     "-Os",
     "-mexec-model=reactor",
     "-Wl,--no-entry",
@@ -408,8 +412,14 @@ def cmd_move_build(args: argparse.Namespace) -> None:
         print(f"❌ Build failed: {e}")
         raise SystemExit(1)
 
-    size_kb = output.stat().st_size / 1024
     print(f"✅ Compiled {source.name} → {output}")
+    try:
+        _sync_artifact_metadata(source, output)
+    except (ValueError, OSError) as e:
+        print(f"❌ Manifest/metadata sync failed: {e}", file=sys.stderr)
+        raise SystemExit(1)
+
+    size_kb = output.stat().st_size / 1024
     print(f"   📦 Size: {size_kb:.1f} KB")
 
     if args.validate:
@@ -418,3 +428,33 @@ def cmd_move_build(args: argparse.Namespace) -> None:
         _inspect(output, cwd, use_docker)
 
     print(f"   🧪 Move skill tester: {SKILL_TESTER_URL}")
+
+
+def _sync_artifact_metadata(source: Path, output: Path) -> None:
+    """Refresh manifest compatibility/feature fields and embed ``"mpx"`` metadata."""
+    wasm = output.read_bytes()
+    manifest_path = find_move_manifest([output.parent, source.parent])
+    manifest: dict = {}
+    if manifest_path is not None:
+        try:
+            loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as e:
+            raise ValueError(f"Invalid {manifest_path}: {e}") from e
+        if not isinstance(loaded, dict):
+            raise ValueError(f"Invalid {manifest_path}: expected a JSON object")
+        manifest = loaded
+
+    updated, analysis, new_wasm = sync_move_manifest(manifest, wasm)
+    if new_wasm != wasm:
+        output.write_bytes(new_wasm)
+    if manifest_path is not None and updated != manifest:
+        write_manifest(manifest_path, updated)
+
+    timeout_label = "unlimited" if updated["timeout_ms"] == 0 else f"{updated['timeout_ms']} ms"
+    features_label = ", ".join(analysis.features) if analysis.features else "none (core runtime only)"
+    print(f"   🤖 Robots: {', '.join(updated['robots'])} · ABI: v{updated['abi']} · Timeout: {timeout_label}")
+    print(f"   🧩 Features: {features_label}")
+    if analysis.unknown_host_imports:
+        print(f"   ⚠️  Unknown env host imports: {', '.join(analysis.unknown_host_imports)}")
+    if analysis.external_imports:
+        print(f"   ⚠️  Non-host imports (check firmware WASI support): {', '.join(analysis.external_imports)}")

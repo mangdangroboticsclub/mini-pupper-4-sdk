@@ -19,6 +19,7 @@ from pathlib import Path
 
 from mpx_tool.currency import parse_price_minor
 from mpx_tool.manifest import parse_semver, write_manifest
+from mpx_tool.move_manifest import sync_move_manifest
 from mpx_tool.media import MEDIA_KINDS, discover_media, prepare_media
 from mpx_tool.resources import DEVELOPER_PORTAL_URL, SKILL_TESTER_URL
 from mpx_tool.rl import PolicyValidationError, inspect_policy
@@ -242,20 +243,35 @@ def cmd_publish(args: argparse.Namespace) -> None:
             print("❌ No .wasm file found in build/ or src/.", file=sys.stderr)
             print("   Run 'mpx move build' first.", file=sys.stderr)
             sys.exit(1)
-        wasm_size = wasm_path.stat().st_size
-        if wasm_size == 0:
+        wasm_bytes = wasm_path.read_bytes()
+        if not wasm_bytes:
             print("❌ WASM file is empty", file=sys.stderr)
             sys.exit(1)
+
+        try:
+            manifest, analysis, wasm_bytes = sync_move_manifest(manifest, wasm_bytes)
+        except ValueError as e:
+            print(f"❌ {e}", file=sys.stderr)
+            sys.exit(1)
+        wasm_path.write_bytes(wasm_bytes)
+
+        wasm_size = len(wasm_bytes)
         if wasm_size > _MAX_WASM_BYTES:
             print(f"❌ WASM file too large ({wasm_size} bytes, max 256 KB)", file=sys.stderr)
             sys.exit(1)
 
+        write_manifest(manifest_path, manifest)
+        for unknown in analysis.unknown_host_imports:
+            print(f"⚠️  Unknown env host import: {unknown}")
+
         source_language = _infer_source_language(skill_dir)
-        artifact_b64 = base64.b64encode(wasm_path.read_bytes()).decode("ascii")
+        artifact_b64 = base64.b64encode(wasm_bytes).decode("ascii")
         manifest["skill_type"] = "WASM"
         manifest["source_language"] = source_language
         manifest["username"] = username
         print(f"📦 WASM skill — {wasm_path} ({wasm_size / 1024:.1f} KB)")
+        print(f"   Robots: {', '.join(manifest['robots'])} · ABI: v{manifest['abi']} · Timeout: {manifest['timeout_ms']} ms")
+        print(f"   Features: {', '.join(manifest['features']) or 'none'}")
     elif skill_type == "RL":
         try:
             policy_path, artifact = _find_rl_policy(skill_dir, manifest.get("artifact"))

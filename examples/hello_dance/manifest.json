@@ -9,5 +9,16 @@
     "example",
     "dance"
   ],
-  "icon_url": ""
+  "icon_url": "",
+  "robots": [
+    "4",
+    "4P",
+    "4Q"
+  ],
+  "abi": 10,
+  "timeout_ms": 60000,
+  "features": [
+    "motion",
+    "display"
+  ]
 }
